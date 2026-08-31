@@ -14,26 +14,38 @@ jobs:
     if: github.actor != 'github-classroom[bot]'
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
+    - name: List images
+      id: list-images
+      uses: classroom-resources/autograding-io-grader@v1
+      with:
+        test-name: List images
+        setup-command: ''
+        command: cat 1-list-images.txt | tr -cd '[:print:]\n'
+        input: ''
+        expected-output: REPOSITORY
+        comparison-method: contains
+        timeout: 1
+        max-score: 10
     - name: List running containers
       id: list-running-containers
       uses: classroom-resources/autograding-io-grader@v1
       with:
         test-name: List running containers
         setup-command: ''
-        command: cat list-running-containers.txt | tr -cd '[:print:]\n'
+        command: cat 2-list-running-containers.txt | tr -cd '[:print:]\n'
         input: ''
         expected-output: syslogs
         comparison-method: contains
         timeout: 1
-        max-score: 20
+        max-score: 10
     - name: List all containers
       id: list-all-containers
       uses: classroom-resources/autograding-io-grader@v1
       with:
         test-name: List all containers
         setup-command: ''
-        command: cat list-all-containers.txt | tr -cd '[:print:]\n'
+        command: cat 3-list-all-containers.txt | tr -cd '[:print:]\n'
         input: ''
         expected-output: syslogs
         comparison-method: contains
@@ -45,7 +57,7 @@ jobs:
       with:
         test-name: Filter and sort logs
         setup-command: ''
-        command: cat syslog-critical.txt | tr -cd '[:print:]\n'
+        command: cat 4-syslog-critical.txt | tr -cd '[:print:]\n'
         input: ''
         expected-output: systemd[1]
         comparison-method: contains
@@ -75,10 +87,11 @@ jobs:
     - name: Autograding Reporter
       uses: classroom-resources/autograding-grading-reporter@v1
       env:
+        LIST-IMAGES_RESULTS: "${{steps.list-images.outputs.result}}"
         LIST-RUNNING-CONTAINERS_RESULTS: "${{steps.list-running-containers.outputs.result}}"
         LIST-ALL-CONTAINERS_RESULTS: "${{steps.list-all-containers.outputs.result}}"
         FILTER-AND-SORT-LOGS_RESULTS: "${{steps.filter-and-sort-logs.outputs.result}}"
         BUILD-THE-DOCKERFILE_RESULTS: "${{steps.build-the-dockerfile.outputs.result}}"
         RUN-THE-CONTAINERIZED-SOLUTION_RESULTS: "${{steps.run-the-containerized-solution.outputs.result}}"
       with:
-        runners: list-running-containers,list-all-containers,filter-and-sort-logs,build-the-dockerfile,run-the-containerized-solution
+        runners: list-images,list-running-containers,list-all-containers,filter-and-sort-logs,build-the-dockerfile,run-the-containerized-solution
