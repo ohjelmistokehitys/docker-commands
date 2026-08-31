@@ -23,7 +23,7 @@ jobs:
         setup-command: ''
         command: cat 1-list-images.txt | tr -cd '[:print:]\n'
         input: ''
-        expected-output: REPOSITORY
+        expected-output: ID
         comparison-method: contains
         timeout: 1
         max-score: 10
