@@ -2,5 +2,5 @@
 // README at: https://github.com/devcontainers/templates/tree/main/src/universal
 {
 	"name": "Docker commands",
-	"image": "mcr.microsoft.com/devcontainers/universal:latest"
+	"image": "mcr.microsoft.com/devcontainers/universal:linux"
 }
