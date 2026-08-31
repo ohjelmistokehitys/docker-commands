@@ -288,9 +288,9 @@ Make sure to commit the changes in `4-syslog-critical.txt` file to your reposito
 
 Finally, as you have successfully created a container and installed the necessary dependencies, you can automate the process of creating a container with the required tools already installed, which allows you to share the solution in either source code or as a pre-built Docker image. This way, you can easily share the solution with your colleague or use it in other projects without having to manually install the dependencies every time.
 
-The creation of Docker images can be automated using a [`Dockerfile`, which is a text file that contains instructions for building a Docker image](https://docs.docker.com/reference/dockerfile/).
+The creation of Docker images can be automated using a [*Dockerfile*, which is a text file that contains instructions for building a Docker image](https://docs.docker.com/reference/dockerfile/). We have already provided an empty [Dockerfile in this repository](./Dockerfile), which should be used as a starting point for this part of the exercise. You will need to add the necessary instructions to the Dockerfile to create a new image that meets the requirements specified below.
 
-Make use of the [Dockerfile documentation](https://docs.docker.com/reference/dockerfile/) as well as the course materials to create a `Dockerfile` that meets the following requirements:
+Make use of the [Dockerfile documentation](https://docs.docker.com/reference/dockerfile/) as well as the course materials to create a Dockerfile that meets the following requirements:
 
 * The Dockerfile should preferably use the latest official `ubuntu` image as the base image. Use other images if you know what you are doing.
 * The Dockerfile should update the package list and install the `curl` package using the `apt` package manager or another package manager of your choice.
