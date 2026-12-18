@@ -329,32 +329,48 @@ no documents; both calls must fail. Inspect workflow logs in the repository's
 
 ## Release: publish the documents
 
-After verification, a release makes the same generated documents available to
-other people. Create a GitHub Actions workflow at
-`.github/workflows/release.yml` that:
+Publishing has two separate outcomes: a workflow artifact for routine builds
+and release assets for a new version. They have different audiences and
+triggers. A workflow artifact is a downloadable result attached to a workflow
+run; a GitHub Release is a versioned publication associated with a Git tag.
 
-* runs for pushes of version tags such as `v1.0.0`;
-* checks out that tagged revision and invokes your reusable verification
-  action before publishing;
-* builds and runs the container from that revision and retrieves its fresh
-  `documents.html` and `documents.pdf`, rather than using committed outputs;
-* uploads both files as a downloadable workflow artifact; and
-* attaches both files to a GitHub Release for the pushed tag, only after
-  verification and document generation succeed.
+### Upload a workflow artifact on every build
 
-Give the release job only the permissions it needs, including `contents:
-write` for creating a release. Do not publish from untrusted pull-request
-code. Consult the GitHub documentation for
-[events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows),
-[sharing workflow artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data),
-and [managing releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
+Create a workflow that runs on every push to the repository and can also be
+started manually. After the reusable verification action succeeds, build and
+run the container from the checked-out revision and collect its fresh
+`documents.html` and `documents.pdf`. Upload both as a workflow artifact on
+each successful run, including ordinary branch pushes—not only when a
+version is tagged. Do not use the committed `output/` files as the artifact
+source.
 
-Commit and push the workflow, then test it with a version tag in your exercise
-repository. In the **Actions** tab, confirm that verification ran and the
-artifact contains both documents; on the repository's **Releases** page,
-confirm that the same generated documents are attached to the tag's release.
-The existing autograder checks the earlier work; inspect this release
-workflow manually.
+This artifact is useful for reviewing or downloading the documents produced
+by any change, without publishing a versioned release. Read GitHub's
+[workflow trigger documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
+and guide to
+[sharing workflow artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data).
+
+### Attach assets to a release only for a new version
+
+Create a separate workflow at `.github/workflows/release.yml` that runs only
+when a new version tag, such as `v1.0.0`, is pushed. It should check out that
+tag, invoke the reusable verification action, then build and run the
+container from that same tagged revision. Attach the newly generated
+`documents.html` and `documents.pdf` to the GitHub Release for that tag, only
+after verification and document generation succeed. A routine push or manual
+artifact build must not create a GitHub Release.
+
+Give the release workflow only the permissions it needs, including
+`contents: write` for creating a release. Do not publish from untrusted
+pull-request code. Read GitHub's guide to
+[managing releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
+
+Commit and push both workflows. Test the artifact workflow with an ordinary
+branch push and confirm the artifact contains the two documents. Then test the
+release workflow by pushing a version tag in your exercise repository.
+Confirm the matching GitHub Release has the same generated files attached.
+The existing autograder checks the earlier work; inspect both publishing
+workflows manually in the **Actions** tab.
 
 ## Submitting and cleanup
 
