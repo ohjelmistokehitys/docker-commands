@@ -34,6 +34,10 @@ Run host commands from the repository root unless told otherwise. Commit and
 push your work as you progress. The **Actions** tab shows autograding results
 after a push; some checks will fail until the corresponding work is complete.
 
+You do not need to install any new software on your host system during this
+exercise. Install tools either interactively inside a container or specify
+their installation in a Dockerfile.
+
 ## The request
 
 Imagine that you are part of a team responsible for publishing documentation.
@@ -223,14 +227,39 @@ prompt run **inside the container**; use your other terminal for host commands.
 
 ### Choose and install a Markdown converter
 
+Linus shares a suggestion based on his current setup:
+
+> From: Linus
+>
+> Subject: A starting point for the documentation
+>
+> Hey team,
+>
+> Just sharing a few thoughts! I currently use
+> [Pandoc](https://pandoc.org/) locally to convert our Markdown documents.
+> Putting the tools in a Docker container could make it easier for everyone
+> to use the same setup, whatever machine they're working on.
+>
+> For a nicer-looking HTML document, you could also explore
+> [Pico CSS's classless version](https://picocss.com/docs/classless).
+> It's optional, but it can style ordinary HTML without adding classes
+> throughout the document.
+>
+> It would also be cool if the tools built the documents automatically on
+> each commit, and maybe published a version when we bump the release.
+>
+> Happy documenting,
+>
+> Linus, keeper of the consistent exports
+
 Tasks:
 
 - [ ] Research a Markdown-to-HTML converter.
 - [ ] Install it inside the container and confirm it runs.
 
 First, investigate a tool **for use inside the container** that can convert
-Markdown to HTML. [Pandoc](https://pandoc.org/) is one option; it converts
-Markdown into several formats. Read its
+Markdown to HTML. Linus's suggestion, Pandoc, converts Markdown into several
+formats. Read its
 [installation guide](https://pandoc.org/installing.html) and
 [Ubuntu's package-management tutorial](https://ubuntu.com/server/docs/package-management).
 You can also [find a blog post about Pandoc on Ubuntu](https://dev.to/search?q=pandoc%20ubuntu)
@@ -242,6 +271,10 @@ installation commands. Check suggestions against documentation and read
 each command before running it. You may choose another conversion tool
 instead of Pandoc, as long as it can be installed and run inside the container
 to produce the required combined HTML in source order.
+
+If you try Pico CSS, consider how the generated HTML will access its
+stylesheet when opened on the host. You can compare the result with and
+without styling; CSS is optional and is not required for grading.
 
 At the container shell prompt, update Ubuntu's package index and install
 your chosen converter. The official Ubuntu image normally runs as `root`,
