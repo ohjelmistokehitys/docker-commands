@@ -1,398 +1,371 @@
 # Docker commands
 
-In this exercise, you will use an Ubuntu container to convert Markdown documents
-into HTML and PDF with Pandoc. First, you will work interactively with a
-container; then you will automate the environment with a Dockerfile and verify
-it with GitHub Actions.
+In this exercise, you will learn how images, containers, and their filesystems
+relate to one another. You will practise finding help, using the Docker CLI,
+running commands inside a container, transferring files, and building an image
+with a Dockerfile.
+
+The exercise follows several DevOps phases: **plan** the work and choose
+tools, **code** and try the conversion, **build** a reusable image, **verify**
+it in continuous integration (CI), and **release** its results. The phases
+show how repeatability, feedback, and automation support a shared workflow;
+the main learning focus is Docker.
 
 > [!NOTE]
-> Pay attention to whether each command belongs on the host (your computer or
-> Codespace) or inside the container. Consult the documentation before running
-> commands you do not understand.
+> A **host** is your computer or Codespace. A **container** has its own
+> filesystem and runs processes using an image as its starting point. Pay
+> attention to which terminal you use: Docker CLI commands normally run on
+> the host, while commands at the container's shell prompt run inside it.
 
 ## Prerequisites
 
 You need a working Docker installation, including the Docker daemon. A
 [GitHub Codespace](https://github.com/features/codespaces) is one option.
-Check that `docker info` succeeds on the host. You will also need basic Linux,
-Git and GitHub Actions knowledge.
+Check that `docker info` succeeds on the host. You will also need basic
+command-line and Git skills. The links below introduce the GitHub Actions
+features used later.
 
-Commit and push your work as you progress. The **Actions** tab shows the
-autograding results after a push. Some checks will fail until the corresponding
-parts are complete.
+Run host commands from the repository root unless told otherwise. Commit and
+push your work as you progress. The **Actions** tab shows autograding results
+after a push; some checks will fail until the corresponding work is complete.
 
 ## The request
 
 > From: Alice
 >
-> Subject: Can we make our docs less surprising?
+> Subject: A consistent, automated documentation workflow
 >
 > Hi team,
 >
-> Our team shares a set of DevOps notes in Markdown. We publish each note as
-> both a web page and a PDF, but the results depend on who made them. Lee's
-> Linux export looks sensible; Morgan's macOS PDF has discovered a passion for
-> enormous margins. On Windows, Will's editor has turned a few special
-> characters into mysterious symbols, added unexpected line breaks, and
-> stamped every page with a cheerful "1-week trial" watermark. Will has been
-> using that trial version for four years.
+> We publish our [DevOps documents](./docs/) in Markdown, HTML, and PDF so
+> people can use the format that suits them. At the moment, everyone exports
+> them with different tools and settings. Linus's Linux export looks
+> consistent, while Steve's macOS PDF uses much wider margins. On Windows,
+> Bill's export occasionally changes special characters and line breaks and
+> puts the documents in a different order. His PDF tool also adds a "1-week
+> trial" watermark; the trial has apparently been running for four years.
 >
-> This is a DevOps problem as much as a document problem: the same inputs
-> should produce predictable outputs, regardless of which teammate happens to
-> run the build. Please create a reusable container with Pandoc, a PDF engine,
-> and the needed fonts so the whole team can use the same tools and settings.
+> Could you help us make this workflow consistent across environments? A
+> reusable container with the conversion tools and fonts would give everyone
+> the same starting point. Please combine the numbered source documents in
+> order into one HTML document and one PDF.
 >
-> I'd also like the process automated as much as possible. Ideally, a CI
-> environment for documents can build the container and verify its outputs
-> whenever we change the sources or build setup. That way, a broken document
-> build is caught during review instead of after somebody notices a weird PDF.
-> One HTML page and one PDF per Markdown file would be great.
+> I'd also like us to automate the process as much as possible: a CI
+> environment for documents could build and verify the container when we make
+> changes, and a release workflow could make the finished files available to
+> the team. That would give us fast feedback and a repeatable way to publish.
 >
 > Thanks! Alice
 
-The numbered files in [`docs/`](./docs/) are the source documents. Process
-each file separately, keeping its base name. For example, `01_topic.md` should
-produce `01_topic.html` and `01_topic.pdf`. Preserve the source content,
-including headings and special characters. In the first half of the exercise
-you will learn how to use a container interactively; in the second half you
-will describe the same work in a Dockerfile and automate its verification in
-GitHub Actions. You do not need to know Pandoc or Docker already: each part
-introduces the next idea and points to reference material.
+The [`docs/`](./docs/) filenames begin with numbers to establish the intended
+order. Preserve each document's content, headings, and special characters.
+Produce `documents.html` and `documents.pdf` directly in `output/` on the host
+and in `/output` when the automated container runs. The grader checks that
+both files exist and contain the source titles in order. Examine the complete
+documents yourself as well; those checks cannot prove that all content or
+formatting is correct.
 
-## Part 1: pull and inspect an image
+Examples below use placeholders such as `IMAGE_NAME` and `LOCAL_PATH`: replace
+them with your own values, not the literal placeholder text. Requirements
+such as `docs-builder` and the output filenames are stated in the task text.
 
-Before starting a container, Docker needs an image: a packaged, read-only
-starting point used to create containers. Rather than building an operating
-system from scratch, you can pull an existing base image that already contains
-the basic Ubuntu operating system and a few standard utilities. You will add
-Pandoc and a PDF engine to that environment in a later part.
+## Plan: inspect images and container lifecycle
 
-On the **host** (your computer or Codespace, not inside a container), pull the
-official Ubuntu image from Docker Hub. Run the listing command from your
-repository root so its output is saved in the right place:
+### Explore images and commands
 
-```bash
-docker pull ubuntu
-docker image ls > 1-list-images.txt
-```
+An image is a read-only template from which Docker creates containers. Rather
+than assembling an operating-system environment yourself, you can pull a base
+image containing Ubuntu userspace and basic utilities, then add the
+document-conversion tools you need. Containers use the host kernel; an Ubuntu
+image is not a full virtual machine.
 
-The first command downloads the image layers; Docker can reuse them when you
-create containers later. The second command shows images available locally,
-including their repository, tag, image ID, and size. The `>` operator saves
-the command's output to a file on the host; Docker's listing includes a header
-by default. You can inspect the
+Start with the Docker documentation for
 [`docker pull`](https://docs.docker.com/reference/cli/docker/image/pull/) and
-[`docker image ls`](https://docs.docker.com/reference/cli/docker/image/ls/)
-documentation for more details.
-
-## Part 2: create a container
-
-An image is a template; a container is a running instance created from that
-template. Start an interactive Ubuntu container on the **host** and give it
-the required name `docs-builder`:
+[`docker image ls`](https://docs.docker.com/reference/cli/docker/image/ls/).
+On the **host**, use the built-in help to explore their arguments:
 
 ```bash
-docker run --interactive --tty --name docs-builder ubuntu
+docker pull --help
+docker image ls --help
 ```
 
-`--interactive` keeps the input stream open, and `--tty` gives the container a
-terminal, so you can type commands at its shell prompt. Keep this shell open:
-in the next parts you will install the document tools inside this container,
-copy in the Markdown files, and run conversions there. This is a convenient
-way to explore, but changes made inside a container are not automatically
-included in the original image; you will make a Dockerfile later so the
-environment can be recreated.
-
-The `docker run` command creates and starts the container in one step. Read
-more about its [interactive](https://docs.docker.com/reference/cli/docker/container/run/#interactive)
-and [TTY](https://docs.docker.com/reference/cli/docker/container/run/#tty)
-options in the [`docker run` reference](https://docs.docker.com/reference/cli/docker/container/run/).
-
-## Part 3: list and stop containers
-
-Docker commands are normally run on the **host**, even while the container's
-shell is open in another terminal. Open a second terminal and list running
-containers:
+Decide which image to use. The official Ubuntu image is recommended, and the
+package-management guidance below assumes Ubuntu. Pull it, list your local
+images, and save the listing including its header in
+[`1-list-images.txt`](./1-list-images.txt). To save output on the host, the
+shell redirection syntax is:
 
 ```bash
-docker container ls
+COMMAND > LOCAL_PATH
 ```
 
-This view helps you confirm that `docs-builder` is running and shows useful
-details such as its ID, image, and status. Save the output (including the
-header) to [`2-list-running-containers.txt`](./2-list-running-containers.txt)
-by redirecting it on the **host**:
+### Create an interactive container
+
+Read the [`docker run` reference](https://docs.docker.com/reference/cli/docker/container/run/)
+and, on the **host**, inspect:
 
 ```bash
-docker container ls > 2-list-running-containers.txt
+docker run --help
 ```
 
-The container must appear in this listing.
+Create and start an interactive container from your chosen image. Give it the
+name `docs-builder`, which the grader uses. The interactive and TTY options
+connect your terminal to a shell inside the container. Keep that shell open
+for now. You will stop and restart this same container as part of exploring
+its lifecycle; later, in the **code** phase, you will use its shell to install
+tools, copy in source files, and try conversions. Changes belong to this
+container's writable layer, not the original image; you will make a reusable
+image in the **build** phase.
 
-Now stop it from that second host terminal:
+### List and stop containers
 
-```bash
-docker container stop docs-builder
-```
-
-Stopping a container stops its main process; it does not delete the container
-or its writable layer. List containers again, including stopped ones, and
-save that output to [`3-list-all-containers.txt`](./3-list-all-containers.txt):
-
-```bash
-docker container ls --all > 3-list-all-containers.txt
-```
-
-The stopped `docs-builder` should still appear. You may remove unrelated
-containers from the saved listings. See the Docker references for
+Open a second terminal on the **host** so you can manage Docker while the
+container shell is open. Read about
 [`docker container ls`](https://docs.docker.com/reference/cli/docker/container/ls/)
 and [`docker container stop`](https://docs.docker.com/reference/cli/docker/container/stop/).
-
-## Part 4: start and attach
-
-You stopped the container to observe its lifecycle; now restart it so you can
-continue the hands-on work. In the **host** terminal, start it and attach to
-its existing terminal:
+Their help is also available on the host:
 
 ```bash
-docker container start --attach --interactive docs-builder
+docker container ls --help
+docker container stop --help
 ```
 
-You should return to a shell prompt inside Ubuntu. Commands entered at this
-prompt run **inside the container**, while Docker management commands in your
-other terminal run on the **host**. Keeping the same container lets you
-continue from where you left off. Learn more about
+List running containers and save the output, including the header, to
+[`2-list-running-containers.txt`](./2-list-running-containers.txt).
+Confirm that `docs-builder` appears. Then stop that container, list all
+containers including stopped ones, and save the output to
+[`3-list-all-containers.txt`](./3-list-all-containers.txt).
+Stopping the main process does not remove the container or its writable
+layer. You may remove unrelated containers from your saved listings.
+
+The image and container lifecycle, along with host-side management commands,
+are the planning groundwork. You will return to this same container in the
+next phase so tool installation and conversion happen in its shell.
+
+## Code: explore and convert
+
+### Start and attach again
+
+You stopped the container to observe its lifecycle. Start the same container
+again and attach to its shell; this lets you continue working with its writable
+layer. Consult
 [`docker container start`](https://docs.docker.com/reference/cli/docker/container/start/)
-and its attach and interactive options.
-
-## Part 5: install the tools
-
-Ubuntu images use the `apt` package manager. First refresh its package index,
-then install Pandoc, a PDF engine, and fonts. Pandoc can make HTML directly;
-creating PDFs requires a separate PDF engine. In this example, `xelatex` is
-the engine and the Liberation font package provides commonly used fonts:
+and inspect the host-side options:
 
 ```bash
-apt-get update
-apt-get install -y pandoc texlive-xetex fonts-liberation
+docker container start --help
 ```
 
-Run these commands **inside the container** at its shell prompt. The Ubuntu
-image starts as the `root` user, so you do not need `sudo`. Package
-installation can take a few minutes, especially for the TeX engine. When it
-finishes, check that the tools are available:
+Look for the attach and interactive options. Once attached, commands at that
+prompt run **inside the container**; use your other terminal for host commands.
+
+### Choose and install the tools
+
+Now investigate and install the conversion tools **for use inside the
+container**. [Pandoc](https://pandoc.org/) converts Markdown into several
+formats. HTML output can be generated directly; PDF output normally needs a
+separate PDF engine and appropriate fonts. Read Pandoc's
+[installation guide](https://pandoc.org/installing.html) and
+[PDF documentation](https://pandoc.org/MANUAL.html#creating-a-pdf), along with
+[Ubuntu's package-management tutorial](https://ubuntu.com/server/docs/package-management).
+You can also [find a blog post about Pandoc on Ubuntu](https://dev.to/search?q=pandoc%20ubuntu%20pdf)
+and compare its guidance with the official documentation. Package names and
+recommendations can change.
+
+You may use an LLM tool of your choice to investigate package names and
+installation commands. Check suggestions against documentation and read
+each command before running it. You may choose another conversion tool
+instead of Pandoc, as long as it can be installed and run inside the container
+to produce the required combined HTML and PDF in source order.
+
+At the container shell prompt, update Ubuntu's package index and install
+your chosen conversion tool, a PDF engine if needed, and fonts. The official
+Ubuntu image normally runs as `root`, so package installation does not need
+`sudo`. Installing a TeX-based PDF engine may take several minutes.
+
+Use your chosen tool's version or help command to confirm it is installed.
+If a package cannot be found, check the package index, package name, and Ubuntu
+release before trying again. These interactive changes are useful for
+experimentation, but they will not automatically appear in an image you
+build later; keep track of the dependencies and settings you needed.
+
+### Copy sources into the container
+
+Your source files are on the **host**, whereas the converter runs inside the
+container. Read the
+[`docker cp` documentation](https://docs.docker.com/reference/cli/docker/container/cp/),
+including its directory-copy examples, then inspect the help on the host:
 
 ```bash
-pandoc --version
-xelatex --version
+docker cp --help
 ```
 
-If a package cannot be found, confirm that `apt-get update` succeeded and
-check the package name for your Ubuntu release. These are exploratory
-installations in this running container; in Part 8, you will describe the
-required tools in the Dockerfile so a teammate or CI runner can recreate the
-same environment without installing them by hand. See the
-[Pandoc installation guide](https://pandoc.org/installing.html) and its
-[PDF documentation](https://pandoc.org/MANUAL.html#creating-a-pdf).
-
-## Part 6: copy the sources into the container
-
-The source files are in your repository on the **host**; the tools you just
-installed are inside the container. `docker cp` bridges those filesystems so
-you can make the Markdown files available to Pandoc without installing
-anything else on your host.
-
-First, at the container prompt, create a location for the documents:
+Create a working directory inside the **container**. From the **host**, copy
+the repository's `docs/` directory into it. For example, the general form
+for copying from host to container is:
 
 ```bash
-mkdir -p /workspace
+docker cp LOCAL_PATH CONTAINER_NAME:CONTAINER_PATH
 ```
 
-Then, in the second terminal on the **host**, run this command from the
-repository root:
+Replace the placeholders with the actual paths and name. Confirm inside the
+container that all numbered Markdown files are present. The host files remain
+in the repository: `docker cp` makes a separate copy.
+
+### Convert the documents
+
+Inside the **container**, create an output directory and use your selected
+tool to combine all Markdown sources in numeric filename order into one
+standalone HTML file and one PDF. A single combined output per format avoids
+needing to loop over the sources to produce separate PDFs. Preserve the
+headings and special characters.
+
+With Pandoc, start by reading its
+[getting-started guide](https://pandoc.org/getting-started.html) and
+[user guide](https://pandoc.org/MANUAL.html), especially input files,
+standalone output, and PDF engines. Inspect its help inside the container:
 
 ```bash
-docker cp ./docs docs-builder:/workspace/
+pandoc --help
 ```
 
-This copies the `docs` directory into `/workspace` in the container. Return to
-the container shell and confirm the files arrived:
+Pandoc accepts multiple input files in the order supplied. For example, this
+general form converts two sources into one output; replace the placeholders
+and select the options required for HTML or PDF:
 
 ```bash
-ls -l /workspace/docs
+pandoc FIRST_INPUT SECOND_INPUT --output=OUTPUT_PATH
 ```
 
-You should see the numbered Markdown files. The source remains in your
-repository; this command makes a copy inside the container. See the
-[`docker cp` reference](https://docs.docker.com/reference/cli/docker/container/cp/)
-for copying files and directories in either direction.
+Alternatively, research shell filename expansion for selecting all Markdown
+files and check the resulting order. Do not assume every tool or environment
+sorts files identically. If conversion fails, read the error and check that
+the converter, PDF engine, and fonts are installed. Compare the output with
+the source documents, paying attention to order and characters. It is normal
+to need a few attempts when trying a new tool.
 
-## Part 7: convert and retrieve the documents
+### Copy and inspect the results
 
-Pandoc reads a source file and writes a document in the format you select.
-For example, `--standalone` asks it to create a complete HTML page, and the
-output filename's `.html` or `.pdf` extension selects the output format. For a
-PDF, specify the installed engine with `--pdf-engine=xelatex`.
-
-Inside the **container**, create a destination directory and convert one file
-first. This small test helps you catch a missing engine or font before
-converting every document:
+Review the [`docker cp` examples](https://docs.docker.com/reference/cli/docker/container/cp/#examples)
+and, on the **host**, use `docker cp --help` again if needed. The direction is
+reversed when copying from container to host:
 
 ```bash
-mkdir -p /workspace/output
-pandoc /workspace/docs/01_devops_foundations.md \
-  --standalone \
-  --output=/workspace/output/01_devops_foundations.html
-pandoc /workspace/docs/01_devops_foundations.md \
-  --pdf-engine=xelatex \
-  --output=/workspace/output/01_devops_foundations.pdf
+docker cp CONTAINER_NAME:CONTAINER_PATH LOCAL_PATH
 ```
 
-Inspect the files in `/workspace/output` and check that the title, headings,
-and special characters look right. If PDF generation reports that an engine
-or font is missing, read the error message, install the missing dependency in
-this exploratory container, and try again. PDF engines are separate programs;
-Pandoc uses one to lay out and render the PDF.
+Copy your results to the repository's `output/` directory as
+`output/documents.html` and `output/documents.pdf`, without an extra nested
+directory. Open both on the host and inspect their complete contents. Commit
+them with your listings. If copying a directory, consult the documentation
+about how an existing destination and a source ending in `/.` affect the
+result.
 
-Once one file works, apply the same Pandoc options to every `*.md` source in
-`/workspace/docs`. Keep each output's base name, for example
-`02_containers_and_images.md` becomes
-`02_containers_and_images.html` and `02_containers_and_images.pdf`. A shell
-loop lets you reuse the same commands for each source:
+## Build: make the container reusable
 
-```bash
-for source in /workspace/docs/*.md; do
-  name=$(basename "$source" .md)
-  pandoc "$source" --standalone \
-    --output="/workspace/output/$name.html"
-  pandoc "$source" --pdf-engine=xelatex \
-    --output="/workspace/output/$name.pdf"
-done
-```
-
-The loop visits each Markdown file; `basename` removes its directory and
-`.md` suffix so both outputs keep the same name. The quotes ensure paths are
-handled as a single argument. See the [Pandoc user guide](https://pandoc.org/MANUAL.html)
-and Bash documentation if you would like to learn more about loops, arguments,
-output formats, and PDF engines.
-
-To copy the finished files back, switch to the **host** terminal and run this
-from the repository root:
-
-```bash
-mkdir -p ./output
-docker cp docs-builder:/workspace/output/. ./output/
-```
-
-The trailing `/.` means "copy the contents of this directory," so the files
-go directly into `output/` rather than into a nested `output/output/`
-directory. Open the files in `output/` and compare them with the Markdown
-sources. Commit the generated files. The grader expects one nonempty HTML and
-one nonempty PDF with the matching base name for every `docs/*.md` file,
-placed directly inside `output/`.
-
-## Part 8: create a Dockerfile
-
-The interactive installation helped you learn the steps, but it is easy to
-forget a package or apply a different setting next time. A Dockerfile records
-the environment as instructions so Docker can build the same kind of image
-again. The build context is the set of repository files Docker can access
-while building; here, build from the repository root so the Dockerfile can
-include `docs/`.
-
-Use the provided [`Dockerfile`](./Dockerfile) as a starting point. Read each
-instruction as part of a sequence: choose a base image, install the tools,
-copy in the source files and conversion program, and specify what happens when
-someone starts a container. Create an image that:
-
-* uses Ubuntu or another suitable base image and installs Pandoc, a working PDF
-  engine, and the fonts needed by the source documents;
-* includes the Markdown sources from `docs/`;
-* converts every source file at **container run time**, producing the same
-  filenames as above directly in `/output` inside the container; and
-* exits successfully after conversion, or fails if conversion fails.
-
-You may add a script to perform the conversion. Do not rely on files installed
-manually in the interactive container: a newly built image must work on its
-own. Image builds should install all required packages rather than assuming
-that the interactive `docs-builder` container still exists. Keep setup
-instructions separate from conversion: image-build steps prepare the
-environment, while the container's startup command performs the document
-build. Sharing an image helps keep environments consistent, although `latest`
-tags and package repositories can change over time; consider how pinning
-versions can make future rebuilds more predictable.
-
-Build the image on the **host** from the repository root. Docker sends the
-build context to the image builder, where your instructions are executed:
-
-```bash
-docker build --tag docs-builder-image .
-```
-
-The final `.` tells Docker to use the current directory as the build context.
-Then run the image and copy its output back. This example deliberately keeps
-the stopped container so you can retrieve its files:
-
-```bash
-docker run --name docs-output docs-builder-image
-mkdir -p ./output
-docker cp docs-output:/output/. ./output/
-docker rm docs-output
-```
-
-The container's main command should finish the conversion and exit; its
-filesystem remains available until you remove it. If you use `--rm`, Docker
-deletes the container as soon as it exits, so there is no container left for
-`docker cp`. Open the copied files to verify them. Commit the Dockerfile and
-any script it needs. The grader builds a fresh image from the repository and
-checks its outputs. Learn more in the
+The interactive work helped you discover the steps, but a teammate should not
+have to repeat them manually. A Dockerfile records the environment and lets
+Docker build a new image. Read the
 [Dockerfile reference](https://docs.docker.com/reference/dockerfile/),
-especially [`COPY`](https://docs.docker.com/reference/dockerfile/#copy),
-[`RUN`](https://docs.docker.com/reference/dockerfile/#run), and
-[`CMD`](https://docs.docker.com/reference/dockerfile/#cmd).
+especially `FROM`, `RUN`, `COPY`, and `CMD`, and use the provided
+[`Dockerfile`](./Dockerfile) as your starting point.
 
-## Part 9: reusable GitHub Action
+Create an image that:
 
-The final goal is to make the document build part of continuous integration
-(CI): an automated environment should run the same checks for every change,
-without relying on a teammate's laptop or a manually prepared container.
-GitHub Actions workflows describe jobs that run in response to repository
-events, such as a push. A reusable action packages a sequence of steps so a
-workflow can call it instead of repeating those steps.
+* installs your chosen converter, PDF engine if needed, and fonts;
+* includes the source documents from `docs/`;
+* produces `documents.html` and `documents.pdf` in `/output` when the
+  **container runs**, with all source documents in numeric filename order; and
+* exits successfully when conversion succeeds and fails when it does not.
 
-Complete the starter composite action at
+You may write a conversion script. Image-building steps should prepare the
+environment; the container's startup command should perform the conversion.
+Do not rely on the packages or files installed manually in `docs-builder`.
+Sharing one built image gives the team a common environment, although mutable
+image tags and package repositories can change; consider version pinning when
+reproducible rebuilds matter.
+
+Read [`docker build`](https://docs.docker.com/reference/cli/docker/image/build/)
+and inspect `docker build --help` on the host. Build from the repository root
+so the build context includes the files needed by your Dockerfile. For
+example:
+
+```bash
+docker build --tag IMAGE_NAME BUILD_CONTEXT
+```
+
+Run the new image and copy the results back to check them. Consult the
+[`docker run`](https://docs.docker.com/reference/cli/docker/container/run/)
+and [`docker cp`](https://docs.docker.com/reference/cli/docker/container/cp/)
+references and their `--help` output. A container must still exist for
+`docker cp` to read its files: automatic removal on exit prevents a later
+copy. Use a fresh destination or remove stale generated files before
+checking, so old outputs cannot hide a failed conversion. Commit the
+Dockerfile and any script it needs.
+
+## Verify: automate checks with GitHub Actions
+
+CI runs the same checks in an automated environment for each change, providing
+feedback without depending on someone's laptop. A composite action packages a
+sequence of steps for reuse by workflows. Read GitHub's guide to
+[creating a composite action](https://docs.github.com/en/actions/tutorials/create-actions/create-a-composite-action)
+and the [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax).
+
+Complete the starter action at
 [`.github/actions/verify-container/action.yml`](./.github/actions/verify-container/action.yml).
-It should build the Docker image, run a container, and verify that every source
-Markdown file produced a nonempty HTML page and PDF with the expected name.
-Make the action report failure if the build, container run, or output
-verification fails. Check the files produced by the new container—not only
-the committed files in `output/`—so a stale local copy cannot hide a broken
-build. Also make sure it cleans up temporary containers and files and can be
-run repeatedly.
+It must build the repository's image from the current working tree, run it,
+and verify that the newly produced `/output/documents.html` and
+`/output/documents.pdf` are nonempty and contain all source titles in numeric
+filename order. Report a failure when the build, run, or verification fails.
+Do not rely on committed `output/` files; clean up temporary containers and
+files, leave the working tree unchanged, and make the action safe to call
+repeatedly.
 
-The autograding workflow already calls this local action after checking out
-the repository. Replace the failing placeholder with your own implementation.
-As part of grading, the action is also called with a broken Dockerfile and
-with an image that produces no documents; each case should be detected as a
-failure. When the workflow runs on a push, it is acting as a small CI system
-for documents: it rebuilds and checks the output automatically.
+The autograding workflow already invokes this local action after checkout.
+Replace the failing placeholder and commit your implementation. The grader
+also calls the action with a broken Dockerfile and with an image that produces
+no documents; both calls must fail. Inspect workflow logs in the repository's
+**Actions** tab when troubleshooting.
 
-Start with GitHub's guide to
-[creating a composite action](https://docs.github.com/en/actions/tutorials/create-actions/create-a-composite-action),
-then read the [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
-to understand how the workflow invokes it. You can inspect a workflow run in
-the repository's **Actions** tab to see its logs and diagnose failures.
+## Release: publish the documents
+
+After verification, a release makes the same generated documents available to
+other people. Create a GitHub Actions workflow at
+`.github/workflows/release.yml` that:
+
+* runs for pushes of version tags such as `v1.0.0`;
+* checks out that tagged revision and invokes your reusable verification
+  action before publishing;
+* builds and runs the container from that revision and retrieves its fresh
+  `documents.html` and `documents.pdf`, rather than using committed outputs;
+* uploads both files as a downloadable workflow artifact; and
+* attaches both files to a GitHub Release for the pushed tag, only after
+  verification and document generation succeed.
+
+Give the release job only the permissions it needs, including `contents:
+write` for creating a release. Do not publish from untrusted pull-request
+code. Consult the GitHub documentation for
+[events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows),
+[sharing workflow artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data),
+and [managing releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
+
+Commit and push the workflow, then test it with a version tag in your exercise
+repository. In the **Actions** tab, confirm that verification ran and the
+artifact contains both documents; on the repository's **Releases** page,
+confirm that the same generated documents are attached to the tag's release.
+The existing autograder checks the earlier work; inspect this release
+workflow manually.
 
 ## Submitting and cleanup
 
-Commit and push the three listings, the copied `output/` files, the Dockerfile,
-any conversion scripts, and your action. Check the autograding results on
-GitHub; you may push corrections until the deadline.
+Commit and push the three listings, the copied `output/` files, the
+Dockerfile, any conversion scripts, the reusable action, and the release
+workflow. Check autograding feedback and the release workflow results.
 
-When finished, you can stop and remove the exercise container and image. See
-the [`docker container`](https://docs.docker.com/reference/cli/docker/container/)
+When finished, you can stop and remove the exercise containers and images.
+See the [`docker container`](https://docs.docker.com/reference/cli/docker/container/)
 and [`docker image`](https://docs.docker.com/reference/cli/docker/image/)
-references.
+references and their `--help` output.
 
 ## About the exercise
 
