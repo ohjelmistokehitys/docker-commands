@@ -1,7 +1,7 @@
 name: Autograding Tests
 'on':
-- push
-- workflow_dispatch
+  - push
+  - workflow_dispatch
 
 permissions:
   checks: write
@@ -13,85 +13,132 @@ jobs:
     runs-on: ubuntu-latest
     if: (github.event_name != 'push' || github.event.head_commit.message != 'Initial commit')
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v7
-    - name: List images
-      id: list-images
-      uses: classroom-resources/autograding-io-grader@v1
-      with:
-        test-name: List images
-        setup-command: ''
-        command: cat 1-list-images.txt | tr -cd '[:print:]\n'
-        input: ''
-        expected-output: ID
-        comparison-method: contains
-        timeout: 1
-        max-score: 10
-    - name: List running containers
-      id: list-running-containers
-      uses: classroom-resources/autograding-io-grader@v1
-      with:
-        test-name: List running containers
-        setup-command: ''
-        command: cat 2-list-running-containers.txt | tr -cd '[:print:]\n'
-        input: ''
-        expected-output: syslogs
-        comparison-method: contains
-        timeout: 1
-        max-score: 10
-    - name: List all containers
-      id: list-all-containers
-      uses: classroom-resources/autograding-io-grader@v1
-      with:
-        test-name: List all containers
-        setup-command: ''
-        command: cat 3-list-all-containers.txt | tr -cd '[:print:]\n'
-        input: ''
-        expected-output: syslogs
-        comparison-method: contains
-        timeout: 1
-        max-score: 20
-    - name: Filter and sort logs
-      id: filter-and-sort-logs
-      uses: classroom-resources/autograding-io-grader@v1
-      with:
-        test-name: Filter and sort logs
-        setup-command: ''
-        command: cat 4-syslog-critical.txt | tr -cd '[:print:]\n'
-        input: ''
-        expected-output: systemd[1]
-        comparison-method: contains
-        timeout: 1
-        max-score: 20
-    - name: Build the Dockerfile
-      id: build-the-dockerfile
-      uses: classroom-resources/autograding-command-grader@v1
-      with:
-        test-name: Build the Dockerfile
-        setup-command: ''
-        command: docker build --tag syslogs-image .
-        timeout: 2
-        max-score: 20
-    - name: Run the containerized solution
-      id: run-the-containerized-solution
-      uses: classroom-resources/autograding-io-grader@v1
-      with:
-        test-name: Run the containerized solution
-        setup-command: ''
-        command: docker run --rm syslogs-image
-        input: ''
-        expected-output: systemd[1]
-        comparison-method: contains
-        timeout: 2
-        max-score: 20
-    - name: Autograding Reporter
-      uses: classroom-resources/autograding-grading-reporter@v1
-      env:
-        LIST-IMAGES_RESULTS: "${{steps.list-images.outputs.result}}"
-        LIST-RUNNING-CONTAINERS_RESULTS: "${{steps.list-running-containers.outputs.result}}"
-        LIST-ALL-CONTAINERS_RESULTS: "${{steps.list-all-containers.outputs.result}}"
-        FILTER-AND-SORT-LOGS_RESULTS: "${{steps.filter-and-sort-logs.outputs.result}}"
-        BUILD-THE-DOCKERFILE_RESULTS: "${{steps.build-the-dockerfile.outputs.result}}"
-        RUN-THE-CONTAINERIZED-SOLUTION_RESULTS: "${{steps.run-the-containerized-solution.outputs.result}}"
-      with:
-        runners: list-images,list-running-containers,list-all-containers,filter-and-sort-logs,build-the-dockerfile,run-the-containerized-solution
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Prepare Docker listing fixtures
+        shell: bash
+        run: |
+          set -e
+          fixture_suffix="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          echo "FIXTURE_IMAGE=classroom-listing-fixture:${fixture_suffix}" >> "$GITHUB_ENV"
+          echo "FIXTURE_TAG=${fixture_suffix}" >> "$GITHUB_ENV"
+          echo "FIXTURE_RUNNING=classroom-running-${fixture_suffix}" >> "$GITHUB_ENV"
+          echo "FIXTURE_STOPPED=classroom-stopped-${fixture_suffix}" >> "$GITHUB_ENV"
+          docker pull ubuntu:24.04
+          docker tag ubuntu:24.04 "classroom-listing-fixture:${fixture_suffix}"
+          docker run -d --name "classroom-running-${fixture_suffix}" "classroom-listing-fixture:${fixture_suffix}" sleep 1800
+          docker create --name "classroom-stopped-${fixture_suffix}" "classroom-listing-fixture:${fixture_suffix}" true
+      - name: List images
+        id: list-images
+        uses: classroom-resources/autograding-command-grader@v1
+        with:
+          test-name: List images
+          setup-command: ''
+          command: bash 1-list-images.sh > "$RUNNER_TEMP/list-images-output" && grep -Fq 'REPOSITORY' "$RUNNER_TEMP/list-images-output" && grep -Fq 'classroom-listing-fixture' "$RUNNER_TEMP/list-images-output" && grep -Fq "$FIXTURE_TAG" "$RUNNER_TEMP/list-images-output"
+          timeout: 1
+          max-score: 10
+      - name: List running containers
+        id: list-running-containers
+        uses: classroom-resources/autograding-command-grader@v1
+        with:
+          test-name: List running containers
+          setup-command: ''
+          command: bash 2-list-running-containers.sh > "$RUNNER_TEMP/list-running-output" && grep -Fq 'CONTAINER ID' "$RUNNER_TEMP/list-running-output" && grep -Fq "$FIXTURE_RUNNING" "$RUNNER_TEMP/list-running-output" && ! grep -Fq "$FIXTURE_STOPPED" "$RUNNER_TEMP/list-running-output"
+          timeout: 1
+          max-score: 10
+      - name: List all containers
+        id: list-all-containers
+        uses: classroom-resources/autograding-command-grader@v1
+        with:
+          test-name: List all containers
+          setup-command: ''
+          command: bash 3-list-all-containers.sh > "$RUNNER_TEMP/list-all-output" && grep -Fq 'CONTAINER ID' "$RUNNER_TEMP/list-all-output" && grep -Fq "$FIXTURE_RUNNING" "$RUNNER_TEMP/list-all-output" && grep -Fq "$FIXTURE_STOPPED" "$RUNNER_TEMP/list-all-output"
+          timeout: 1
+          max-score: 10
+      - name: Remove Docker listing fixtures
+        if: always()
+        shell: bash
+        run: |
+          for fixture in "${FIXTURE_RUNNING:-}" "${FIXTURE_STOPPED:-}"; do
+            if [ -n "$fixture" ] && docker container inspect "$fixture" >/dev/null 2>&1; then
+              docker rm -f "$fixture"
+            fi
+          done
+          if [ -n "${FIXTURE_IMAGE:-}" ] && docker image inspect "$FIXTURE_IMAGE" >/dev/null 2>&1; then
+            docker image rm "$FIXTURE_IMAGE"
+          fi
+      - name: Ignore generated documents
+        id: ignored-documents
+        uses: classroom-resources/autograding-command-grader@v1
+        with:
+          test-name: Ignore generated documents
+          setup-command: ''
+          command: git check-ignore -q output/documents.html && git check-ignore -q output/documents.pdf
+          timeout: 1
+          max-score: 10
+      - name: Build the Dockerfile
+        id: build-the-dockerfile
+        uses: classroom-resources/autograding-command-grader@v1
+        with:
+          test-name: Build the Dockerfile
+          setup-command: ''
+          command: docker build --tag docs-builder-image .
+          timeout: 15
+          max-score: 25
+      - name: Verify the container using the reusable action
+        id: verify-valid
+        continue-on-error: true
+        timeout-minutes: 15
+        uses: ./.github/actions/verify-container
+      - name: Prepare an invalid build
+        shell: bash
+        run: |
+          cp Dockerfile "$RUNNER_TEMP/exercise-Dockerfile"
+          printf 'INVALID_INSTRUCTION\n' > Dockerfile
+      - name: Verify the action rejects a broken build
+        id: verify-broken
+        continue-on-error: true
+        timeout-minutes: 15
+        uses: ./.github/actions/verify-container
+      - name: Prepare an image without documents
+        shell: bash
+        run: |
+          printf 'FROM ubuntu:latest\nCMD ["true"]\n' > Dockerfile
+      - name: Verify the action rejects missing outputs
+        id: verify-empty
+        continue-on-error: true
+        timeout-minutes: 15
+        uses: ./.github/actions/verify-container
+      - name: Restore the Dockerfile
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/exercise-Dockerfile" ]; then
+            cp "$RUNNER_TEMP/exercise-Dockerfile" Dockerfile
+          fi
+      - name: Grade the reusable action
+        id: reusable-action
+        uses: classroom-resources/autograding-command-grader@v1
+        env:
+          VALID_RESULT: ${{ steps.verify-valid.outcome }}
+          BROKEN_RESULT: ${{ steps.verify-broken.outcome }}
+          EMPTY_RESULT: ${{ steps.verify-empty.outcome }}
+        with:
+          test-name: Reusable container verification action
+          setup-command: ''
+          command: test "$VALID_RESULT" = success && test "$BROKEN_RESULT" = failure && test "$EMPTY_RESULT" = failure
+          timeout: 1
+          max-score: 35
+      - name: Autograding Reporter
+        uses: classroom-resources/autograding-grading-reporter@v1
+        env:
+          LIST-IMAGES_RESULTS: "${{ steps.list-images.outputs.result }}"
+          LIST-RUNNING-CONTAINERS_RESULTS: "${{ steps.list-running-containers.outputs.result }}"
+          LIST-ALL-CONTAINERS_RESULTS: "${{ steps.list-all-containers.outputs.result }}"
+          IGNORED-DOCUMENTS_RESULTS: "${{ steps.ignored-documents.outputs.result }}"
+          BUILD-THE-DOCKERFILE_RESULTS: "${{ steps.build-the-dockerfile.outputs.result }}"
+          REUSABLE-ACTION_RESULTS: "${{ steps.reusable-action.outputs.result }}"
+        with:
+          runners: list-images,list-running-containers,list-all-containers,ignored-documents,build-the-dockerfile,reusable-action

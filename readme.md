@@ -1,344 +1,628 @@
 # Docker commands
 
-In this exercise, you will create a Docker container and practise running basic commands both inside the container and on the host system.
+In this exercise, you will learn how images, containers, and their filesystems
+relate to one another. You will practise finding help, using the Docker CLI,
+running commands inside a container, transferring files, and building an image
+with a Dockerfile.
 
-In the first phase, you will create a container and install dependencies in it using basic commands. In the second phase, you will create a Dockerfile to automate the process of creating a container with the necessary dependencies already installed. You will also learn how to run commands inside the container and how to use the Docker CLI to manage containers.
+You will not automate the whole workflow at once. First, you will practise
+the basic Docker concepts and commands and try the document conversions
+interactively. Once you understand the steps, you will make them repeatable
+with Docker and automate verification and publishing with GitHub Actions.
 
-In production environments, you won't typically run commands interactively, as setting up and maintaining containers is typically automated using Dockerfiles and container orchestration tools. However, to learn how to achieve the automation and to investigate issues with your containers, it is important to understand some basics.
+The exercise follows several DevOps phases: **plan** the work and choose
+tools, **code** and try the conversion, **build** a reusable image, **verify**
+it in continuous integration (CI), and **release** its results. The phases
+show how repeatability, feedback, and automation support a shared workflow;
+the main learning focus is Docker.
 
 > [!NOTE]
-> This exercise requires some understanding of command line interfaces and Linux commands. Incorrect use of commands will lead to unexpected results, so please make sure you understand what each command does before running it.
->
-> Also, make sure that you are always running commands in the correct context: either inside the Docker container or on the host system. Running commands in the wrong context leads to confusion and errors.
->
-> If you are unsure about a command, please consult the documentation and discuss it with your peers or instructors before proceeding. As a general rule, official images from Docker Hub are widely used and well documented and their security is well established. However, you should always be cautious when using third-party images or running commands that you are not familiar with.
->
-> *"The Docker Official Images team ultimately acts as a gatekeeper for all changes, which helps ensures consistency, quality, and security."* [(Docker Official Images, docker.com)](https://docs.docker.com/docker-hub/repos/manage/trusted-content/official-images/)
-
+> A **host** is your computer or Codespace. A **container** has its own
+> filesystem and runs processes using an image as its starting point. Pay
+> attention to which terminal you use: Docker CLI commands normally run on
+> the host, while commands at the container's shell prompt run inside it.
 
 ## Prerequisites
 
-Before starting this exercise, you should have Docker either installed on your system or be using a cloud service that provides a Docker runtime environment. The default [GitHub Codespace](https://github.com/features/codespaces) environment comes with Docker pre-installed, which can be a very convenient solution. Verify that you can run the `docker` command in your terminal. You can check this by running the following command:
+You need a working Docker installation, including the Docker daemon. A
+[GitHub Codespace](https://github.com/features/codespaces) is one option.
+Check that `docker info` succeeds on the host. You will also need basic
+command-line and Git skills. The links below introduce the GitHub Actions
+features used later.
 
-```bash
-docker --help
-```
+Run host commands from the repository root unless told otherwise. Commit and
+push your work as you progress. The **Actions** tab shows autograding results
+after a push; some checks will fail until the corresponding work is complete.
 
-If you see a list of Docker commands and options, you are ready to proceed. If not, please refer to the [Docker installation guide](https://docs.docker.com/get-docker/) for instructions on how to install Docker on your system or use a cloud service.
+You do not need to install any new software on your host system during this
+exercise. Install tools either interactively inside a container or specify
+their installation in a Dockerfile.
 
-> [!NOTE]
-> We recommend using a [GitHub Codespace](https://github.com/features/codespaces) or a [local development container](https://code.visualstudio.com/docs/devcontainers/containers) to complete this exercise. Local development containers may require additional configuration and setup, as they technically run Docker commands inside a Docker container. A GitHub Codespace will provide a ready-to-use environment with Docker pre-installed, which can save you time and effort.
+## The request
 
+Imagine that you are part of a team responsible for publishing documentation.
+Alice, who could be the team's product owner, Scrum Master, or another
+stakeholder, has sent the team this request:
 
-## How to complete this exercise
-
-Complete the exercises while reading the course materials and the [Docker documentation](https://docs.docker.com/). You will also need to read the documentation for specific containers and commands used in the exercises.
-
-Copy the outputs or the commands you use based on the instructions in individual steps. Commit and push your solutions to your repository to invoke the automated grading. You can and should commit your solutions after each step to keep track of your progress and to make it easier to debug any issues that may arise. The automated grading will check your solutions and provide feedback on your progress.
-
-Automated grading is implemented using GitHub actions. After each commit, you can see the autograding results as well as each test and their outputs in the *actions* tab under the autograding workflow. You can push new changes as many times as necessary until the deadline of the exercise.
-
-
-## Task: using basic Linux commands inside a Docker container
-
-In this exercise, you will use a Docker container to run basic Linux commands. The goal is to familiarize yourself with running commands inside a container, installing dependencies, and filtering text files. You will also learn how to use the Docker CLI to manage containers.
-
-Your task starts with the following email from a colleague:
-
-> From: Alice<br />
-> Subject: Help with syslog errors
+> From: Alice
 >
-> Hey, could you take a quick look at the latest system logs from our office server?
+> Subject: A consistent, automated documentation workflow
 >
-> I've been seeing some weird behavior from docker, sshd and our office IoT devices recently. I suspect there might be some errors or critical messages from those services, but I don't have the tools or knowhow to access or filter the logs.
+> Hi team,
 >
-> Can you help me out and filter all CRITICAL messages from the logs that and sort them by the time they were logged? I hope this would help us identify any issues with our system.
+> We publish our [DevOps documents](./docs/) in Markdown, HTML, and PDF so
+> people can use the format that suits them. At the moment, everyone exports
+> them with different tools and settings. Linus's Linux export looks
+> consistent, while Steve's macOS PDF uses much wider margins. On Windows,
+> Bill's export occasionally changes special characters and line breaks and
+> puts the documents in a different order. His PDF tool also adds a "1-week
+> trial" watermark; the trial has apparently been running for four years.
 >
-> No need to overprocess - I'm mainly trying to get a sense of what's going on.
+> Could you help us make this workflow consistent across environments? A
+> reusable container with the conversion tools and fonts would give everyone
+> the same starting point. Please combine the numbered source documents in
+> order into one HTML document and one PDF.
 >
-> Thanks! 🙏
-
-The log file you need to analyze can be found at https://ohjelmistokehitys.github.io/docker-commands/syslog.txt. As Linux has many powerful tools for processing text files, you choose to use a Docker container to run the commands you need. This way, you can easily install the necessary tools and run the commands and you will be able to share the complete solution with your colleague to also reduce the amount of similar requests in the future.
-
-The commands for downloading, filtering and sorting the logs are provided below in each step. The focus of the exercise is on operating a Docker container and running commands inside it, rather than on the specific commands used inspecting the logs.
-
-
-## Part 1: pulling images from Docker Hub
-
-To complete this part of the exercise, you will create a Docker container with basic Linux capabilities. We recommend using the latest official `ubuntu` image (https://hub.docker.com/_/ubuntu), but you are free to choose any other image that suits your needs. Example commands and instructions are provided for the `ubuntu` image.
-
-New images can be downloaded from the [Docker Hub](https://hub.docker.com/) using the `docker pull` command. The following command will download the latest `ubuntu` image to your system:
-
-```bash
-docker pull ubuntu:latest
-
-# alternatively, omit the `:latest` tag, as it is the default tag for images:
-docker pull ubuntu
-```
-
-From the first pull, we can observe a few interesting things about Docker images. The image consists of several layers, which are downloaded and cached separately. This allows Docker to reuse layers that have already been downloaded, which saves bandwidth and speeds up the download process. The layers are also shared between images, which means that if you have multiple images that share the same base image, Docker will only download the base image once. In this case, the `ubuntu` image is relatively small, as it is a minimal installation of the Ubuntu operating system. The image does not include any additional software or packages, which makes it lightweight and fast to download.
-
-You can list images that are pulled to your system using the `docker image ls` command. Try listing the pulled ubuntu (or any other) image with the following command:
-
-```bash
-docker image ls ubuntu
-```
-
-Save the output to the file [`1-list-images.txt`](./1-list-images.txt) in your repository. Make sure to include all lines of the output, including the header, and commit the changes.
-
-
-## Part 2: creating a new container
-
-New containers can be created in several ways. One way would be to use [the `docker create` command](https://docs.docker.com/reference/cli/docker/container/create/), which creates a new container but does not start it.
-
-However, a more common way to create a new container is to use [the `docker run` command](https://docs.docker.com/reference/cli/docker/container/run/), which will create a new container and start it in one step. It will also pull the image from Docker Hub if it is not already available on your system. The `run` command has many options, but for this exercise, we will use the `--interactive` and `--tty` options to run the container in interactive mode with a terminal attached.
-
-First, create a new Docker container by running the following command in your terminal. If you chose a different image than `ubuntu`, make sure to replace it in the command below:
-
-```bash
-# Create a new Docker container with the latest Ubuntu image:
-docker container run   --interactive   --tty   --name syslogs   ubuntu
-
-# There are several ways to shorten the commands, for example
-# the following command is equivalent to the one above:
-docker run   -it   --name syslogs   ubuntu
-```
-
-> The `run` command is documented in the [Docker CLI documentation](https://docs.docker.com/reference/cli/docker/container/run/).
+> I'd also like us to automate the process as much as possible: a CI
+> environment for documents could build and verify the container when we make
+> changes, and a release workflow could make the finished files available to
+> the team. That would give us fast feedback and a repeatable way to publish.
 >
-> The `--interactive` or `-i` option lets you [send input to the container through standard input](https://docs.docker.com/reference/cli/docker/container/run/#interactive).
+> Thanks!
 >
-> The `--tty` or `-t` option [connects your terminal to the I/O streams of the container](https://docs.docker.com/reference/cli/docker/container/run/#tty).
+> Alice
+
+## Plan: understand the outcome
+
+Alice's request is to make the team's Markdown documents produce consistent
+HTML and PDF, regardless of which operating system a teammate uses. The
+solution should use a reusable Docker image, verify generated documents in
+continuous integration (CI), provide downloadable workflow artifacts for
+review, and publish versioned documents only when a release tag is pushed.
+You will practise DevOps phases using Docker as the main learning focus; you
+are not expected to know the tools or commands in advance.
+
+The numbered filenames in [`docs/`](./docs/) define the intended document
+order. Preserve their content, headings, and special characters. The
+high-level flow is:
+
+```mermaid
+flowchart LR
+    sources["Numbered Markdown documents"] --> image["Reusable Docker image"]
+    image --> combined["Combined HTML and PDF"]
+    combined --> verify["CI verifies order and titles"]
+    verify --> artifact["Workflow artifact on each successful run"]
+    verify -->|When a version tag is pushed| release["GitHub Release with generated files"]
+```
+
+In **Code**, you will explore Docker and try the conversion in an interactive
+container. In **Build**, you will describe the environment and conversion so
+they can be recreated. **Verify** automates checks; **Release** provides
+review downloads on routine runs and attaches official documents to versioned
+releases. The exact output paths and filenames are introduced when you first
+create and inspect those outputs.
+
+## Code: explore Docker and prototype the conversion
+
+Examples in this phase use placeholders such as `IMAGE_NAME`, `LOCAL_PATH`,
+and `CONTAINER_NAME`. Replace them with values appropriate to your repository
+and container; do not copy the placeholder text literally. Required names
+such as `docs-builder` are called out where they are introduced.
+
+### Explore images and commands
+
+An image is a read-only template from which Docker creates containers. Rather
+than assembling an operating-system environment yourself, you can pull a base
+image containing Ubuntu userspace and basic utilities, then add the
+document-conversion tools you need. Containers use the host kernel; an Ubuntu
+image is not a full virtual machine.
+
+Tasks:
+
+- [ ] Choose and pull a base image.
+- [ ] Write `1-list-images.sh` to list local images.
+
+Start with the Docker documentation for
+[`docker pull`](https://docs.docker.com/reference/cli/docker/image/pull/) and
+[`docker image ls`](https://docs.docker.com/reference/cli/docker/image/ls/).
+On the **host**, use the built-in help to explore their arguments:
+
+```bash
+docker pull --help
+docker image ls --help
+```
+
+Choose and pull an image. The official Ubuntu image is recommended, and the
+package-management guidance below assumes Ubuntu.
+
+Write the command that lists local images in
+[`1-list-images.sh`](./1-list-images.sh). The script should print the normal
+listing, including its header, to standard output. Run it on the **host**
+from the repository root with:
+
+```bash
+bash 1-list-images.sh
+```
+
+The starter scripts use Bash. You do not need to make them executable when
+running them with `bash`. Commit the scripts themselves, not captured output.
+Their output should reflect the current Docker environment rather than a saved
+listing. The autograder runs the scripts in its own Docker environment,
+checks their exit status and headers, and looks for its own test image and
+running and stopped containers.
+
+### Create an interactive container
+
+Tasks:
+
+- [ ] Create and start an interactive container named `docs-builder`.
+- [ ] Keep its shell available for the next Code tasks.
+
+Read the [`docker run` reference](https://docs.docker.com/reference/cli/docker/container/run/)
+and, on the **host**, inspect:
+
+```bash
+docker run --help
+```
+
+Create and start an interactive container from your chosen image. Give it the
+name `docs-builder` for the later tasks. The interactive and TTY options
+connect your terminal to a shell inside the container.
+
+Keep that shell open for now. Later in this phase, you will use its shell to
+install tools, copy in source files, and try conversions. Changes belong to
+this container's writable layer, not the original image; you will make a
+reusable image in the **build** phase.
+
+### List and stop containers
+
+Tasks:
+
+- [ ] Write `2-list-running-containers.sh` to list running containers.
+- [ ] Stop `docs-builder`.
+- [ ] Write `3-list-all-containers.sh` to list containers including stopped ones.
+
+Open a second terminal on the **host** so you can manage Docker while the
+container shell is open. Read about
+[`docker container ls`](https://docs.docker.com/reference/cli/docker/container/ls/)
+and [`docker container stop`](https://docs.docker.com/reference/cli/docker/container/stop/).
+Their help is also available on the host:
+
+```bash
+docker container ls --help
+docker container stop --help
+```
+
+Write the running-container listing command in
+[`2-list-running-containers.sh`](./2-list-running-containers.sh) and run it
+with Bash. Confirm that `docs-builder` appears.
+
+Stop `docs-builder` from the host. Stopping the main process does not remove
+the container or its writable layer.
+
+Write the command for listing all containers, including stopped ones, in
+[`3-list-all-containers.sh`](./3-list-all-containers.sh). Run that script
+and confirm `docs-builder` appears.
+
+Both scripts should print the normal listing, including its header, to
+standard output, without starting or stopping containers themselves.
+
+### Start and attach again
+
+Tasks:
+
+- [ ] Restart `docs-builder` and attach to its shell.
+
+Start the same container again and attach to its shell; this lets you continue
+working with its writable layer. Consult
+[`docker container start`](https://docs.docker.com/reference/cli/docker/container/start/)
+and inspect the host-side options:
+
+```bash
+docker container start --help
+```
+
+Look for the attach and interactive options. Once attached, commands at that
+prompt run **inside the container**; use your other terminal for host commands.
+
+### Choose and install a Markdown converter
+
+Linus shares a suggestion based on his current setup:
+
+> From: Linus
 >
-> The --name flag [lets you specify a custom identifier for a container](https://docs.docker.com/reference/cli/docker/container/run/#name).
-
-In this exercise, we will name the container `syslogs`, as it is a descriptive name for the task at hand. In your own projects, you can choose any name you like, but make sure to use `syslogs` in this exercise.
-
-You will see a command prompt inside the container, which indicates that you are now working inside the container:
-
-```
-# this command starts a new container and attaches to it, so you will see the command prompt inside the container:
-> docker run   -it   --name syslogs   ubuntu
-
-# the following commands will be executed inside the container, so you will see the command prompt inside the container:
-root@19fdcbb2a4f6:/#
-```
-
-You can now interact with the container as if it were a regular Linux system. The command prompt above indicates that you are logged in as the `root` user inside the container, which is the default user for many Docker images. Using the `root` user inside a container is common, as it allows you to install packages and run commands without restrictions and without the `sudo` command. However, be cautious when running commands as `root`.
-
-> [!NOTE]
-> This exercise will be graded automatically, and because of the automated grading, you must use the container name `syslogs`, which is also used in the instructions.
-
-
-## Part 3: list, stop and start containers
-
-Now that you have created and started a new container, you can manage it using the Docker CLI. To use the Docker CLI, you need to open a new terminal window or tab on your host system or codespace (not inside the container itself).
-
-**Listing containers**
-
-In this new terminal, you can run commands to manage your containers. First, start by listing all **running** containers:
-
-```bash
-docker container ls
-
-# or the short version
-docker ps
-```
-
-Save the output of the command to the file [`2-list-running-containers.txt`](./2-list-running-containers.txt) in your repository and **commit** the changes. Make sure the `syslogs` container is listed in the output. You can also direct the output to the file directly by using the `>` operator:
-
-```bash
-# you can apply this approach to the following commands as well
-docker ps > 2-list-running-containers.txt
-```
-
-If you are running containers that you do not wish to include in your exercise submission, feel free to remove them from the file before committing the changes. The automated grading will only check for the `syslogs` container, so you can safely remove any other containers from the output.
-
-**Stopping containers**
-
-Next, **stop** the `syslogs` container by running the following command in the terminal on your host system:
-
-```bash
-docker container stop syslogs
-
-# or the short version
-docker stop syslogs
-```
-
-Now, if you run the `docker ps` command again, you will not see the `syslogs` container, as it is stopped. To see all containers, including the stopped ones, use the `--all` or `-a` option:
-
-```bash
-docker container ls --all
-
-# or the short version
-docker ps -a
-```
-
-You should now see the `syslogs` container with an `Exited` status.
-
-Again, save the output of the command to the file [`3-list-all-containers.txt`](./3-list-all-containers.txt) in your repository and commit the changes. Feel free to omit any containers that you might have that are not relevant to this exercise.
-
-
-## Part 4: starting and attaching to containers
-
-Now that the `syslogs` container is stopped, you can start it again by running the following command in the terminal on your host system:
-
-```bash
-docker container start syslogs
-
-# or the short version
-docker start syslogs
-```
-
-The container will start, but you will not see the command prompt inside the container, as you are still in the terminal on your host system. To attach to the running container and see the command prompt inside it, you need to **attach** to the container:
-
-```bash
-docker container attach syslogs
-
-# or the short version
-docker attach syslogs
-```
-
-Now you are back in business! Next, you can start investigating the logs, but first you need to install a tool for downloading the logs from the internet.
-
-
-## Part 5: install dependencies (curl)
-
-Installing apps and running commands inside the container is very similar to running commands on any Linux system. In this case, when we need to download a file from the internet, we can use the `curl` command. The `curl` command is [a tool to transfer data from a server](https://curl.se/). Although `curl` is among the most commonly used tools in Linux, it is not installed by default in the `ubuntu` Docker image. Therefore, you need to install it first.
-
-To install dependencies, you can use the package manager of the Linux distribution you are using in the container. In the case of Ubuntu, you can use `apt` to install packages. As with any Ubuntu instance, you need to update the package list before installing new packages. Run the following commands inside the container:
-
-```bash
-# update the package list
-apt update
-
-# install curl
-apt install curl
-
-# or, if you want to install curl without any prompts:
-apt install -y curl
-```
-
-> [!NOTE]
-> Unlike traditional Ubuntu installations, the default Ubuntu image uses `root` as the default user. Therefore, there is no `sudo` command.
-
-Now that you have `curl` installed, you can use it to fetch the log file from the internet. Run the following command inside the container:
-
-```
-curl https://ohjelmistokehitys.github.io/docker-commands/syslog.txt
-```
-
-You should see a long output of log messages and timestamps in the terminal. This is the content of the log file you need to analyze to figure out why the server is behaving strangely. The log file contains messages from various services and going through it manually would be tedious. Instead, use existing tools to filter and sort the messages.
-
-
-## Part 6: run commands in the container
-
-In the email from your colleague, you were asked to filter out all *CRITICAL* messages from the logs and sort them by the time they were logged. You can use the [`grep` command](https://manpages.ubuntu.com/manpages/latest/man1/grep.1.html) to filter the messages and the [`sort` command](https://manpages.ubuntu.com/manpages/latest/man1/sort.1.html) to sort them.
-
-You can use the `grep` and `sort` commands to pipe the output of the `curl` command directly, without saving it to a file first. [`grep` is a command-line utility for searching plain-text data for lines that match a regular expression](https://en.wikipedia.org/wiki/Grep), and [`sort` is a command-line utility for sorting lines of text files](https://en.wikipedia.org/wiki/Sort_(Unix)).
-
-Run the following command inside the container:
-
-```bash
-curl https://ohjelmistokehitys.github.io/docker-commands/syslog.txt | grep "CRITICAL" | sort
-```
-
-Now you should see just a few lines of output, which contain enough information for you to identify the most critical ongoing issues with the server. You will just need to save the output to a file so that you can share it with your colleague. Run the command again, but this time redirect the output to any temporary file, for example `/tmp/filtered-sorted-logs.txt`:
-
-```bash
-# direct the output to a file:
-curl https://ohjelmistokehitys.github.io/docker-commands/syslog.txt | grep "CRITICAL" | sort > /tmp/filtered-sorted-logs.txt
-
-# verify that the file was successfully created:
-cat /tmp/filtered-sorted-logs.txt
-```
-
-## Part 7: copy files between host and container
-
-Now the file is created inside the container and you have no way to access it from the host system. To copy files between the host system and the container, you can use the [`docker cp` command](https://docs.docker.com/reference/cli/docker/container/cp/). This command allows you to copy files or directories between a container and the local filesystem.
-
-In the `docker cp` documentation, there is [an example of copying a file from a container to the host system](https://docs.docker.com/reference/cli/docker/container/cp/#examples):
-
-```bash
-docker cp CONTAINER:/var/logs/ /tmp/app_logs
-```
-
-In our case, the container is named `syslogs` and the file is located at `/tmp/filtered-sorted-logs.txt`. Next we want to copy it to the current directory on the host system with the same name.
-
-> To copy files from the container to the host system, make sure you are in the terminal on your host system or the codespace (not inside the container).
+> Subject: A starting point for the documentation
 >
-> Make sure that you are in the root of this repository, where the `4-syslog-critical.txt` file will be created:
+> Hey team,
 >
-> ```bash
-> pwd   # chech that you are in the root of the repository
-> ```
+> Just sharing a few thoughts! I currently use
+> [Pandoc](https://pandoc.org/) locally to convert our Markdown documents.
+> Putting the tools in a Docker container could make it easier for everyone
+> to use the same setup, whatever machine they're working on.
 >
-> Copy the temporary file from the container to the current directory on the host system. Change the temporary file path and name if you used a different one.
+> For a nicer-looking HTML document, you could also explore
+> [Pico CSS's classless version](https://picocss.com/docs/classless).
+> It's optional, but it can style ordinary HTML without adding classes
+> throughout the document.
 >
-> ```bash
-> docker cp syslogs:/tmp/filtered-sorted-logs.txt ./4-syslog-critical.txt
-> ```
+> It would also be cool if the tools built the documents automatically on
+> each commit, and maybe published a version when we bump the release.
+>
+> Happy documenting,
+>
+> Linus, keeper of the consistent exports
 
-You can now verify that the file was successfully copied by opening the [`4-syslog-critical.txt`](./4-syslog-critical.txt) file in your text editor. You should see the filtered and sorted log messages that you created inside the container, which you could then share with your colleague. Perhaps even discuss with them whether powering coffee warmers from the server's USB ports is a good idea or not.
+Tasks:
 
-Make sure to commit the changes in `4-syslog-critical.txt` file to your repository.
+- [ ] Research a Markdown-to-HTML converter.
+- [ ] Install it inside the container and confirm it runs.
 
+First, investigate a tool **for use inside the container** that can convert
+Markdown to HTML. Linus's suggestion, Pandoc, converts Markdown into several
+formats. Read its
+[installation guide](https://pandoc.org/installing.html) and
+[Ubuntu's package-management tutorial](https://ubuntu.com/server/docs/package-management).
+You can also [find a blog post about Pandoc on Ubuntu](https://dev.to/search?q=pandoc%20ubuntu)
+and compare its guidance with the official documentation. Package names and
+recommendations can change.
 
-## Part 8: create a Dockerfile
+You may use an LLM tool of your choice to investigate package names and
+installation commands. Check suggestions against documentation and read
+each command before running it. You may choose another conversion tool
+instead of Pandoc, as long as it can be installed and run inside the container
+to produce the required combined HTML in source order.
 
-Finally, as you have successfully created a container and installed the necessary dependencies, you can automate the process of creating a container with the required tools already installed, which allows you to share the solution in either source code or as a pre-built Docker image. This way, you can easily share the solution with your colleague or use it in other projects without having to manually install the dependencies every time.
+If you try Pico CSS, consider how the generated HTML will access its
+stylesheet when opened on the host. You can compare the result with and
+without styling; CSS is optional and is not required for grading.
 
-The creation of Docker images can be automated using a [*Dockerfile*, which is a text file that contains instructions for building a Docker image](https://docs.docker.com/reference/dockerfile/). We have already provided an empty [Dockerfile in this repository](./Dockerfile), which should be used as a starting point for this part of the exercise. You will need to add the necessary instructions to the Dockerfile to create a new image that meets the requirements specified below.
+At the container shell prompt, update Ubuntu's package index and install
+your chosen converter. The official Ubuntu image normally runs as `root`,
+so package installation does not need `sudo`.
 
-Make use of the [Dockerfile documentation](https://docs.docker.com/reference/dockerfile/) as well as the course materials to create a Dockerfile that meets the following requirements:
+Use your chosen tool's version or help command to confirm it is installed.
+If a package cannot be found, check the package index, package name, and Ubuntu
+release before trying again. These interactive changes are useful for
+experimentation, but they will not automatically appear in an image you
+build later; keep track of the dependencies and settings you needed.
 
-* The Dockerfile should preferably use the latest official `ubuntu` image as the base image. Use other images if you know what you are doing.
-* The Dockerfile should update the package list and install the `curl` package using the `apt` package manager or another package manager of your choice.
-* The Dockerfile should copy the existing [`process-logs.sh`](./process-logs.sh) script to the `/usr/local/bin/` directory in the container. This script contains the previous `curl`, `grep` and `sort` commands, so you don't need to write them again.
-* Make sure that the `process-logs.sh` script is executable by running `chmod +x /usr/local/bin/process-logs.sh` in the Dockerfile.
+### Copy sources into the container
 
-Use the `COPY` and `RUN` commands in the Dockerfile to achieve the previous requirements. These commands are execured during the build process of the Docker image. During the build, you only want to prepare the environment, not run the actual script. Running the script in the build phase would not be useful, as the output would be lost after the build process is completed. Instead, you want to run the script when a container is started.
+Tasks:
 
-Use the `CMD` command to specify which command should be run when a container is started from the image. In this case, you want to execute the previously copied `process-logs.sh`. If you copied it to `/usr/local/bin/`, you don't need to specify the full path, as `/usr/local/bin/` is already included in the `PATH` environment variable. The `CMD` command should be the last instruction in the Dockerfile.
+- [ ] Copy Markdown files from `docs/` into the container.
+- [ ] Confirm the numbered source files are present there.
 
-When you have created the `Dockerfile`, you can build the Docker image by running the following command in the terminal on your host system (or codespace). Make sure that you are in the root of this repository, where the `Dockerfile` is located:
+Your source files are on the **host**, whereas the converter runs inside the
+container. Read the
+[`docker cp` documentation](https://docs.docker.com/reference/cli/docker/container/cp/),
+including its directory-copy examples, then inspect the help on the host:
 
 ```bash
-# build the Docker image using the Dockerfile in the current directory
-docker build --tag syslogs-image .
-
-# run the image and use `--rm` to remove the container after it exits
-docker run --rm syslogs-image
+docker cp --help
 ```
 
-Above, the `docker run --rm syslogs-image` will create and start a new container with the previously built image. When started, the container will automatically download the log file, filter the CRITICAL messages, and sort them. The output will be printed to the terminal and the container will exit after the script has finished. The container will exit automatically, as the `process-logs.sh` script is the only command that is run in the container.
+Create a working directory inside the **container**.
 
-We could also specify a name for this container, but it is not necessary, as we only want to run the process once. The `--rm` option will automatically remove the container after it exits, which is useful for one-off tasks like this, and prevents the accumulation of stopped containers in your system. If you want to keep the container after it exits, you can omit the `--rm` option and specify a name to identify the container later.
-
-If you want to access the terminal of the container for debugging or other purposes, you can run the container with an interactive shell with the `-it` options. Specify to run the `bash` shell instead of the script that was specified in the `CMD` instruction of the Dockerfile by adding `bash` at the end of the command:
+From the **host**, copy the repository's `docs/` directory into it. For
+example, the general form for copying from host to container is:
 
 ```bash
-docker run --rm -it syslogs-image bash
+docker cp LOCAL_PATH CONTAINER_NAME:CONTAINER_PATH
 ```
 
-Finally, add and commit your changes to the `Dockerfile` to your repository. You could also push the image to a Docker registry, such as [Docker Hub](https://hub.docker.com/) or [GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry), if you wanted to share it with others or use it in other projects. In this exercise, we will not cover the process of pushing images to a registry, but you can find more information in the [Docker documentation](https://docs.docker.com/docker-hub/repos/).
+Replace the placeholders with the actual paths and name.
 
+Confirm inside the container that all numbered Markdown files are present.
+The host files remain in the repository: `docker cp` makes a separate copy.
 
-## Submitting your solution
+### Convert Markdown to HTML
 
-By now, you hopefully have made individual commits and saved your changes. If not, be sure to save the correct outputs of the commands in the corresponding text files in your repository. Add, commit and push your changes to your repository to invoke the automated grading. You can push new changes as many times as necessary until the deadline of the exercise.
+Tasks:
 
+- [ ] Combine the Markdown sources in numeric filename order into one HTML file.
+- [ ] Copy the HTML file to the host and inspect it.
 
-## Optional: remove the container(s) and image(s)
+Inside the **container**, create an output directory.
 
-If you wish, you can remove the containers and images created during this exercise. Use the commands `docker container ls --all` and `docker image ls` to list all containers and images. You will need to stop and remove containers before you can remove the images. To remove a container, use the `docker container rm` command, and to remove an image, use the `docker image rm` command.
+Use your selected tool to combine all Markdown sources in numeric filename
+order into one standalone HTML file named `documents.html`. Preserve the
+content, headings, and special characters.
 
-* [`docker container` documentation](https://docs.docker.com/reference/cli/docker/container/)
-* [`docker image` documentation](https://docs.docker.com/reference/cli/docker/image/)
+With Pandoc, start by reading its
+[getting-started guide](https://pandoc.org/getting-started.html) and
+[user guide](https://pandoc.org/MANUAL.html), especially input files and
+standalone output. The [Pandoc demos](https://pandoc.org/demos.html) also
+show examples of different conversions. Inspect its help inside the container:
 
+```bash
+pandoc --help
+```
+
+Pandoc accepts multiple input files in the order supplied. For example, this
+general form converts two sources into one output; replace the placeholders
+and select the options required for HTML:
+
+```bash
+pandoc FIRST_INPUT SECOND_INPUT --output=OUTPUT_PATH
+```
+
+Alternatively, research shell filename expansion for selecting all Markdown
+files and check the resulting order. Do not assume every tool or environment
+sorts files identically. If conversion fails, read the error and check that
+the converter is installed. It is normal to need a few attempts when trying
+a new tool.
+
+Copy `documents.html` to an `output/` directory in the repository on the
+**host**, without an extra nested directory. Review the
+[`docker cp` examples](https://docs.docker.com/reference/cli/docker/container/cp/#examples)
+and, on the **host**, use `docker cp --help` again if needed. The direction is
+reversed when copying from container to host:
+
+```bash
+docker cp CONTAINER_NAME:CONTAINER_PATH LOCAL_PATH
+```
+
+If copying a directory, consult the documentation about how an existing
+destination and a source ending in `/.` affect the result.
+
+Open the HTML file on the host and compare it with the sources. Check the
+complete content, ordering, and special characters before moving on.
+
+### Convert HTML to PDF
+
+Tasks:
+
+- [ ] Research and install an HTML-to-PDF tool and any fonts it needs.
+- [ ] Convert the combined HTML to one PDF.
+- [ ] Copy the PDF to the host and inspect it.
+
+Now turn the combined HTML into a PDF. An HTML-to-PDF tool such as
+[WeasyPrint](https://doc.courtbouillon.org/weasyprint/stable/) is one option.
+Consult its [installation and command-line documentation](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html)
+and your chosen Ubuntu release's package documentation. Check the tool's
+system dependencies and fonts; without suitable fonts, characters may be
+missing or displayed incorrectly.
+
+Install the PDF tool and any required dependencies inside the **container**.
+Use its help or version command to confirm it is available.
+
+Convert the `documents.html` you generated into a single `documents.pdf`
+inside the container. You may instead use a tool such as Pandoc to generate
+the PDF directly from the ordered Markdown sources; its
+[PDF documentation](https://pandoc.org/MANUAL.html#creating-a-pdf) explains
+the separate PDF engine it may require. Either approach must preserve the
+source content and order.
+
+Copy `documents.pdf` to the host's `output/` directory, alongside the HTML
+file.
+
+Open the PDF and inspect its complete contents, ordering, and special
+characters against the sources.
+
+Keep track of the tools, dependencies, fonts, and settings that worked for
+both formats. Interactive changes will not automatically appear in the image
+you build next.
+
+### Ignore generated documents
+
+Tasks:
+
+- [ ] Add the generated HTML and PDF paths to `.gitignore`.
+- [ ] Keep the generated files out of Git.
+
+After confirming the local conversion works, add the generated output paths
+to the repository's `.gitignore`. For example, you can ignore the two named
+files:
+
+```gitignore
+/output/documents.html
+/output/documents.pdf
+```
+
+You can instead ignore the whole `output/` directory.
+
+Commit the `.gitignore` change, but do not add the generated documents to Git.
+
+The PDF is a build output, much like a compiled application: the Markdown
+sources and build instructions are shared, while the generated binary can be
+rebuilt when needed. Keeping it out of the shared repository avoids binary
+merge conflicts that are difficult to resolve. The CI and publishing
+workflows will generate fresh copies for review and release.
+
+## Build: make the container reusable
+
+Tasks:
+
+- [ ] Complete the Dockerfile and any conversion script.
+- [ ] Build and run the image from the repository root.
+- [ ] Confirm the container creates the combined HTML and PDF in `/output`.
+
+The interactive work helped you discover the steps, but a teammate should not
+have to repeat them manually. A Dockerfile records the environment and lets
+Docker build a new image. Read the
+[Dockerfile reference](https://docs.docker.com/reference/dockerfile/),
+especially `FROM`, `RUN`, `COPY`, and `CMD`, and use the provided
+[`Dockerfile`](./Dockerfile) as your starting point.
+
+Create an image that:
+
+* installs your chosen converter, PDF engine if needed, and fonts;
+* includes the source documents from `docs/`;
+* produces `documents.html` and `documents.pdf` in `/output` when the
+  **container runs**, with all source documents in numeric filename order; and
+* exits successfully when conversion succeeds and fails when it does not.
+
+You may write a conversion script. Image-building steps should prepare the
+environment; the container's startup command should perform the conversion.
+Do not rely on the packages or files installed manually in `docs-builder`.
+Sharing one built image gives the team a common environment, although mutable
+image tags and package repositories can change; consider version pinning when
+reproducible rebuilds matter.
+
+Read [`docker build`](https://docs.docker.com/reference/cli/docker/image/build/)
+and inspect `docker build --help` on the host. Build from the repository root
+so the build context includes the files needed by your Dockerfile. For
+example:
+
+```bash
+docker build --tag IMAGE_NAME BUILD_CONTEXT
+```
+
+Run the new image. Consult the
+[`docker run`](https://docs.docker.com/reference/cli/docker/container/run/)
+reference and its `--help` output.
+
+Copy the results back and check them. Consult the
+[`docker cp`](https://docs.docker.com/reference/cli/docker/container/cp/)
+reference and its `--help` output. A container must still exist for
+`docker cp` to read its files: automatic removal on exit prevents a later
+copy. Use a fresh destination or remove stale generated files before
+checking, so old outputs cannot hide a failed conversion.
+
+Commit the Dockerfile and any script it needs.
+
+## Verify: automate checks with GitHub Actions
+
+Tasks:
+
+- [ ] Implement the reusable composite action that builds and runs the image.
+- [ ] Verify fresh outputs contain all source titles in numeric filename order.
+- [ ] Confirm the action fails for a broken build and missing outputs.
+
+CI runs the same checks in an automated environment for each change, providing
+feedback without depending on someone's laptop. A composite action packages a
+sequence of steps for reuse by workflows. Read GitHub's guide to
+[creating a composite action](https://docs.github.com/en/actions/tutorials/create-actions/create-a-composite-action)
+and the [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax).
+
+Complete the starter action at
+[`.github/actions/verify-container/action.yml`](./.github/actions/verify-container/action.yml).
+It must build the repository's image from the current working tree and run it.
+
+Verify that the newly produced `/output/documents.html` and
+`/output/documents.pdf` are nonempty and contain all source titles in numeric
+filename order. Report a failure when the build, run, or verification fails.
+Do not rely on committed `output/` files; clean up temporary containers and
+files, leave the working tree unchanged, and make the action safe to call
+repeatedly.
+
+Confirm that the action fails with a broken Dockerfile and with an image that
+produces no documents. The autograding workflow already invokes the action
+for both cases after checkout. Inspect workflow logs in the repository's
+**Actions** tab when troubleshooting.
+
+Commit your implementation.
+
+## Release: publish the documents
+
+Alice follows up after the team has tried the container and its automated
+checks:
+
+> From: Alice
+>
+> Subject: Sharing the documents with the team
+>
+> Hi,
+>
+> Thank you for getting the document build into a reusable container and
+> adding the verification checks. Linus, Steve, and Bill can now use the same
+> setup, and we have a way to catch problems before sharing the results.
+>
+> Could you add one more phase so the team can actually get the documents?
+> We'd like to download the HTML and PDF from every successful workflow run
+> when reviewing changes. Those copies are for day-to-day review; they don't
+> need to be announced as new versions.
+>
+> When we're ready to publish a version, we'll push a version tag. Please
+> attach the documents built from that tag to a GitHub Release so everyone
+> can find the official version later.
+>
+> Thanks again!
+>
+> Alice
+
+For this project, use a workflow artifact for the team's routine review copies
+and GitHub Release assets for the versioned documents. An artifact is
+attached to a workflow run; a GitHub Release is associated with a Git tag.
+
+### Upload a workflow artifact on every build
+
+Tasks:
+
+- [ ] Create a workflow that runs on pushes and can be started manually.
+- [ ] Generate the documents from the checked-out revision after verification.
+- [ ] Upload both generated files as a workflow artifact on every successful run.
+
+Create a workflow that runs on every push to the repository and can also be
+started manually.
+
+After the reusable verification action succeeds, build and run the container
+from the checked-out revision and collect its fresh `documents.html` and
+`documents.pdf`.
+
+Upload both as a workflow artifact on each successful run, including ordinary
+branch pushes—not only when a
+version is tagged. Do not use the committed `output/` files as the artifact
+source.
+
+This lets Alice's team review the documents produced by each change without
+publishing a versioned release. Read GitHub's
+[workflow trigger documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
+and guide to
+[sharing workflow artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data).
+
+### Attach assets to a release only for a new version
+
+Tasks:
+
+- [ ] Create a release workflow triggered only by version-tag pushes.
+- [ ] Verify and build the tagged revision.
+- [ ] Attach the generated HTML and PDF to that tag's GitHub Release.
+- [ ] Confirm ordinary pushes do not create a GitHub Release.
+
+Create a separate workflow at `.github/workflows/release.yml` that runs only
+when a new version tag, such as `v1.0.0`, is pushed.
+
+Check out that tag, invoke the reusable verification action, then build and
+run the container from that same tagged revision.
+
+Attach the newly generated
+`documents.html` and `documents.pdf` to the GitHub Release for that tag, only
+after verification and document generation succeed. A routine push or manual
+artifact build must not create a GitHub Release.
+
+Give the release workflow only the permissions it needs, including
+`contents: write` for creating a release. Do not publish from untrusted
+pull-request code. Read GitHub's guide to
+[managing releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
+
+Commit and push both workflows.
+
+Test the artifact workflow with an ordinary branch push and confirm the
+artifact contains the two documents.
+
+Test the release workflow by pushing a version tag in your exercise repository.
+Confirm the matching GitHub Release has the same generated files attached.
+The existing autograder checks the earlier work; inspect both publishing
+workflows manually in the **Actions** tab.
+
+## Submitting and cleanup
+
+Tasks:
+
+- [ ] Commit and push the three listing scripts, `.gitignore`, Dockerfile, any conversion script, reusable action, and publishing workflows.
+- [ ] Leave generated HTML and PDF files uncommitted.
+- [ ] Review the autograding and publishing workflow results.
+
+When finished, you can stop and remove the exercise containers and images.
+See the [`docker container`](https://docs.docker.com/reference/cli/docker/container/)
+and [`docker image`](https://docs.docker.com/reference/cli/docker/image/)
+references and their `--help` output.
 
 ## About the exercise
 
-This exercise has been created by Teemu Havulinna and is licensed under the [Creative Commons BY-NC-SA license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
-
-AI tools such as ChatGPT and GitHub Copilot have been used in the implementation of the task description, source code, data files and tests.
+This exercise has been created by Teemu Havulinna and is licensed under the
+[Creative Commons BY-NC-SA license](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+AI tools such as ChatGPT and GitHub Copilot have been used in the
+implementation of the task description, source code, data files and tests.
