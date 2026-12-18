@@ -329,10 +329,33 @@ no documents; both calls must fail. Inspect workflow logs in the repository's
 
 ## Release: publish the documents
 
-Publishing has two separate outcomes: a workflow artifact for routine builds
-and release assets for a new version. They have different audiences and
-triggers. A workflow artifact is a downloadable result attached to a workflow
-run; a GitHub Release is a versioned publication associated with a Git tag.
+Alice follows up after the team has tried the container and its automated
+checks:
+
+> From: Alice
+>
+> Subject: Sharing the documents with the team
+>
+> Hi,
+>
+> Thank you for getting the document build into a reusable container and
+> adding the verification checks. Linus, Steve, and Bill can now use the same
+> setup, and we have a way to catch problems before sharing the results.
+>
+> Could you add one more phase so the team can actually get the documents?
+> We'd like to download the HTML and PDF from every successful workflow run
+> when reviewing changes. Those copies are for day-to-day review; they don't
+> need to be announced as new versions.
+>
+> When we're ready to publish a version, we'll push a version tag. Please
+> attach the documents built from that tag to a GitHub Release so everyone
+> can find the official version later.
+>
+> Thanks again! Alice
+
+For this project, use a workflow artifact for the team's routine review copies
+and GitHub Release assets for the versioned documents. An artifact is
+attached to a workflow run; a GitHub Release is associated with a Git tag.
 
 ### Upload a workflow artifact on every build
 
@@ -344,8 +367,8 @@ each successful run, including ordinary branch pushes—not only when a
 version is tagged. Do not use the committed `output/` files as the artifact
 source.
 
-This artifact is useful for reviewing or downloading the documents produced
-by any change, without publishing a versioned release. Read GitHub's
+This lets Alice's team review the documents produced by each change without
+publishing a versioned release. Read GitHub's
 [workflow trigger documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)
 and guide to
 [sharing workflow artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data).
@@ -375,8 +398,8 @@ workflows manually in the **Actions** tab.
 ## Submitting and cleanup
 
 Commit and push the three listings, the copied `output/` files, the
-Dockerfile, any conversion scripts, the reusable action, and the release
-workflow. Check autograding feedback and the release workflow results.
+Dockerfile, any conversion scripts, the reusable action, and both publishing
+workflows. Check autograding feedback and the publishing workflow results.
 
 When finished, you can stop and remove the exercise containers and images.
 See the [`docker container`](https://docs.docker.com/reference/cli/docker/container/)
