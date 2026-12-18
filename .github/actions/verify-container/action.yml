@@ -1,0 +1,10 @@
+name: Verify the documentation container
+description: Build and verify the documentation container.
+runs:
+  using: composite
+  steps:
+    - name: Implement this action
+      shell: bash
+      run: |
+        echo "Replace this placeholder with your build and verification steps." >&2
+        exit 1
