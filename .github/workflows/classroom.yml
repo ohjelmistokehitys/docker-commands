@@ -51,15 +51,15 @@ jobs:
           comparison-method: contains
           timeout: 1
           max-score: 10
-      - name: Check copied documents
-        id: copied-documents
+      - name: Ignore generated documents
+        id: ignored-documents
         uses: classroom-resources/autograding-command-grader@v1
         with:
-          test-name: Check copied documents
-          setup-command: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
-          command: bash .github/check-documents.sh output
-          timeout: 5
-          max-score: 25
+          test-name: Ignore generated documents
+          setup-command: ''
+          command: git check-ignore -q output/documents.html && git check-ignore -q output/documents.pdf
+          timeout: 1
+          max-score: 10
       - name: Build the Dockerfile
         id: build-the-dockerfile
         uses: classroom-resources/autograding-command-grader@v1
@@ -68,7 +68,7 @@ jobs:
           setup-command: ''
           command: docker build --tag docs-builder-image .
           timeout: 15
-          max-score: 20
+          max-score: 25
       - name: Verify the container using the reusable action
         id: verify-valid
         continue-on-error: true
@@ -112,15 +112,15 @@ jobs:
           setup-command: ''
           command: test "$VALID_RESULT" = success && test "$BROKEN_RESULT" = failure && test "$EMPTY_RESULT" = failure
           timeout: 1
-          max-score: 25
+          max-score: 35
       - name: Autograding Reporter
         uses: classroom-resources/autograding-grading-reporter@v1
         env:
           LIST-IMAGES_RESULTS: "${{ steps.list-images.outputs.result }}"
           LIST-RUNNING-CONTAINERS_RESULTS: "${{ steps.list-running-containers.outputs.result }}"
           LIST-ALL-CONTAINERS_RESULTS: "${{ steps.list-all-containers.outputs.result }}"
-          COPIED-DOCUMENTS_RESULTS: "${{ steps.copied-documents.outputs.result }}"
+          IGNORED-DOCUMENTS_RESULTS: "${{ steps.ignored-documents.outputs.result }}"
           BUILD-THE-DOCKERFILE_RESULTS: "${{ steps.build-the-dockerfile.outputs.result }}"
           REUSABLE-ACTION_RESULTS: "${{ steps.reusable-action.outputs.result }}"
         with:
-          runners: list-images,list-running-containers,list-all-containers,copied-documents,build-the-dockerfile,reusable-action
+          runners: list-images,list-running-containers,list-all-containers,ignored-documents,build-the-dockerfile,reusable-action

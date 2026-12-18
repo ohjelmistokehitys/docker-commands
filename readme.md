@@ -57,19 +57,44 @@ after a push; some checks will fail until the corresponding work is complete.
 >
 > Thanks! Alice
 
-The [`docs/`](./docs/) filenames begin with numbers to establish the intended
-order. Preserve each document's content, headings, and special characters.
-Produce `documents.html` and `documents.pdf` directly in `output/` on the host
-and in `/output` when the automated container runs. The grader checks that
-both files exist and contain the source titles in order. Examine the complete
-documents yourself as well; those checks cannot prove that all content or
-formatting is correct.
+## Plan: understand the outcome
 
-Examples below use placeholders such as `IMAGE_NAME` and `LOCAL_PATH`: replace
-them with your own values, not the literal placeholder text. Requirements
-such as `docs-builder` and the output filenames are stated in the task text.
+Alice's request is to make the team's Markdown documents produce consistent
+HTML and PDF, regardless of which operating system a teammate uses. The
+solution should use a reusable Docker image, verify generated documents in
+continuous integration (CI), provide downloadable workflow artifacts for
+review, and publish versioned documents only when a release tag is pushed.
+You will practise DevOps phases using Docker as the main learning focus; you
+are not expected to know the tools or commands in advance.
 
-## Plan: inspect images and container lifecycle
+The numbered filenames in [`docs/`](./docs/) define the intended document
+order. Preserve their content, headings, and special characters. The
+high-level flow is:
+
+```mermaid
+flowchart LR
+    sources["Numbered Markdown documents"] --> image["Reusable Docker image"]
+    image --> combined["Combined HTML and PDF"]
+    combined --> verify["CI verifies order and titles"]
+    verify --> artifact["Workflow artifact on each successful run"]
+    verify --> tag{"Version tag pushed?"}
+    tag -->|Yes| release["GitHub Release with generated files"]
+    tag -->|No| routine["No versioned release"]
+```
+
+In **Code**, you will explore Docker and try the conversion in an interactive
+container. In **Build**, you will describe the environment and conversion so
+they can be recreated. **Verify** automates checks; **Release** provides
+review downloads on routine runs and attaches official documents to versioned
+releases. The exact output paths and filenames are introduced when you first
+create and inspect those outputs.
+
+## Code: explore Docker and prototype the conversion
+
+Examples in this phase use placeholders such as `IMAGE_NAME`, `LOCAL_PATH`,
+and `CONTAINER_NAME`. Replace them with values appropriate to your repository
+and container; do not copy the placeholder text literally. Required names
+such as `docs-builder` are called out where they are introduced.
 
 ### Explore images and commands
 
@@ -89,11 +114,11 @@ docker pull --help
 docker image ls --help
 ```
 
-Decide which image to use. The official Ubuntu image is recommended, and the
+Choose an image. The official Ubuntu image is recommended, and the
 package-management guidance below assumes Ubuntu. Pull it, list your local
-images, and save the listing including its header in
-[`1-list-images.txt`](./1-list-images.txt). To save output on the host, the
-shell redirection syntax is:
+images, and save the listing, including its header, in
+[`1-list-images.txt`](./1-list-images.txt). Run host commands from the
+repository root. To save output to a file on the host, use shell redirection:
 
 ```bash
 COMMAND > LOCAL_PATH
@@ -111,11 +136,10 @@ docker run --help
 Create and start an interactive container from your chosen image. Give it the
 name `docs-builder`, which the grader uses. The interactive and TTY options
 connect your terminal to a shell inside the container. Keep that shell open
-for now. You will stop and restart this same container as part of exploring
-its lifecycle; later, in the **code** phase, you will use its shell to install
-tools, copy in source files, and try conversions. Changes belong to this
-container's writable layer, not the original image; you will make a reusable
-image in the **build** phase.
+for now. Later in this phase, you will use its shell to install tools, copy
+in source files, and try conversions. Changes belong to this container's
+writable layer, not the original image; you will make a reusable image in the
+**build** phase.
 
 ### List and stop containers
 
@@ -138,17 +162,10 @@ containers including stopped ones, and save the output to
 Stopping the main process does not remove the container or its writable
 layer. You may remove unrelated containers from your saved listings.
 
-The image and container lifecycle, along with host-side management commands,
-are the planning groundwork. You will return to this same container in the
-next phase so tool installation and conversion happen in its shell.
-
-## Code: explore and convert
-
 ### Start and attach again
 
-You stopped the container to observe its lifecycle. Start the same container
-again and attach to its shell; this lets you continue working with its writable
-layer. Consult
+Start the same container again and attach to its shell; this lets you continue
+working with its writable layer. Consult
 [`docker container start`](https://docs.docker.com/reference/cli/docker/container/start/)
 and inspect the host-side options:
 
@@ -254,12 +271,31 @@ reversed when copying from container to host:
 docker cp CONTAINER_NAME:CONTAINER_PATH LOCAL_PATH
 ```
 
-Copy your results to the repository's `output/` directory as
-`output/documents.html` and `output/documents.pdf`, without an extra nested
-directory. Open both on the host and inspect their complete contents. Commit
-them with your listings. If copying a directory, consult the documentation
-about how an existing destination and a source ending in `/.` affect the
-result.
+Copy the combined results to an `output/` directory in the repository. Name
+them `documents.html` and `documents.pdf`, without an extra nested directory.
+Open both on the host and inspect their complete contents and ordering. If
+copying a directory, consult the documentation about how an existing
+destination and a source ending in `/.` affect the result.
+
+### Ignore generated documents
+
+After confirming the local conversion works, add the generated output paths
+to the repository's `.gitignore`. For example, you can ignore the two named
+files:
+
+```gitignore
+/output/documents.html
+/output/documents.pdf
+```
+
+You can instead ignore the whole `output/` directory. Commit the `.gitignore`
+change, but do not add the generated documents to Git.
+
+The PDF is a build output, much like a compiled application: the Markdown
+sources and build instructions are shared, while the generated binary can be
+rebuilt when needed. Keeping it out of the shared repository avoids binary
+merge conflicts that are difficult to resolve. The CI and publishing
+workflows will generate fresh copies for review and release.
 
 ## Build: make the container reusable
 
@@ -397,9 +433,10 @@ workflows manually in the **Actions** tab.
 
 ## Submitting and cleanup
 
-Commit and push the three listings, the copied `output/` files, the
-Dockerfile, any conversion scripts, the reusable action, and both publishing
-workflows. Check autograding feedback and the publishing workflow results.
+Commit and push the three listings, the `.gitignore` change, the Dockerfile,
+any conversion scripts, the reusable action, and both publishing workflows.
+Do not commit the generated HTML or PDF. Check autograding feedback and the
+publishing workflow results.
 
 When finished, you can stop and remove the exercise containers and images.
 See the [`docker container`](https://docs.docker.com/reference/cli/docker/container/)
