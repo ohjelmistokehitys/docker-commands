@@ -77,9 +77,7 @@ flowchart LR
     image --> combined["Combined HTML and PDF"]
     combined --> verify["CI verifies order and titles"]
     verify --> artifact["Workflow artifact on each successful run"]
-    verify --> tag{"Version tag pushed?"}
-    tag -->|Yes| release["GitHub Release with generated files"]
-    tag -->|No| routine["No versioned release"]
+    verify -->|When a version tag is pushed| release["GitHub Release with generated files"]
 ```
 
 In **Code**, you will explore Docker and try the conversion in an interactive
@@ -104,6 +102,11 @@ image containing Ubuntu userspace and basic utilities, then add the
 document-conversion tools you need. Containers use the host kernel; an Ubuntu
 image is not a full virtual machine.
 
+Tasks:
+
+- [ ] Choose and pull a base image.
+- [ ] Save the local image listing in `1-list-images.txt`.
+
 Start with the Docker documentation for
 [`docker pull`](https://docs.docker.com/reference/cli/docker/image/pull/) and
 [`docker image ls`](https://docs.docker.com/reference/cli/docker/image/ls/).
@@ -126,6 +129,11 @@ COMMAND > LOCAL_PATH
 
 ### Create an interactive container
 
+Tasks:
+
+- [ ] Create and start an interactive container named `docs-builder`.
+- [ ] Keep its shell available for the next Code tasks.
+
 Read the [`docker run` reference](https://docs.docker.com/reference/cli/docker/container/run/)
 and, on the **host**, inspect:
 
@@ -142,6 +150,12 @@ writable layer, not the original image; you will make a reusable image in the
 **build** phase.
 
 ### List and stop containers
+
+Tasks:
+
+- [ ] Save a listing of running containers in `2-list-running-containers.txt`.
+- [ ] Stop `docs-builder`.
+- [ ] Save a listing including stopped containers in `3-list-all-containers.txt`.
 
 Open a second terminal on the **host** so you can manage Docker while the
 container shell is open. Read about
@@ -164,6 +178,10 @@ layer. You may remove unrelated containers from your saved listings.
 
 ### Start and attach again
 
+Tasks:
+
+- [ ] Restart `docs-builder` and attach to its shell.
+
 Start the same container again and attach to its shell; this lets you continue
 working with its writable layer. Consult
 [`docker container start`](https://docs.docker.com/reference/cli/docker/container/start/)
@@ -177,6 +195,11 @@ Look for the attach and interactive options. Once attached, commands at that
 prompt run **inside the container**; use your other terminal for host commands.
 
 ### Choose and install the tools
+
+Tasks:
+
+- [ ] Research a converter, PDF engine if needed, and fonts.
+- [ ] Install the required tools inside the container and confirm they run.
 
 Now investigate and install the conversion tools **for use inside the
 container**. [Pandoc](https://pandoc.org/) converts Markdown into several
@@ -208,6 +231,11 @@ build later; keep track of the dependencies and settings you needed.
 
 ### Copy sources into the container
 
+Tasks:
+
+- [ ] Copy Markdown files from `docs/` into the container.
+- [ ] Confirm the numbered source files are present there.
+
 Your source files are on the **host**, whereas the converter runs inside the
 container. Read the
 [`docker cp` documentation](https://docs.docker.com/reference/cli/docker/container/cp/),
@@ -230,6 +258,11 @@ container that all numbered Markdown files are present. The host files remain
 in the repository: `docker cp` makes a separate copy.
 
 ### Convert the documents
+
+Tasks:
+
+- [ ] Combine the Markdown sources in numeric filename order into one HTML and one PDF.
+- [ ] Inspect both outputs for missing content, incorrect order, and special-character problems.
 
 Inside the **container**, create an output directory and use your selected
 tool to combine all Markdown sources in numeric filename order into one
@@ -263,6 +296,11 @@ to need a few attempts when trying a new tool.
 
 ### Copy and inspect the results
 
+Tasks:
+
+- [ ] Copy the generated HTML and PDF from the container to the repository's `output/` directory.
+- [ ] Open both files and inspect their complete contents and ordering.
+
 Review the [`docker cp` examples](https://docs.docker.com/reference/cli/docker/container/cp/#examples)
 and, on the **host**, use `docker cp --help` again if needed. The direction is
 reversed when copying from container to host:
@@ -278,6 +316,11 @@ copying a directory, consult the documentation about how an existing
 destination and a source ending in `/.` affect the result.
 
 ### Ignore generated documents
+
+Tasks:
+
+- [ ] Add the generated HTML and PDF paths to `.gitignore`.
+- [ ] Keep the generated files out of Git.
 
 After confirming the local conversion works, add the generated output paths
 to the repository's `.gitignore`. For example, you can ignore the two named
@@ -298,6 +341,12 @@ merge conflicts that are difficult to resolve. The CI and publishing
 workflows will generate fresh copies for review and release.
 
 ## Build: make the container reusable
+
+Tasks:
+
+- [ ] Complete the Dockerfile and any conversion script.
+- [ ] Build and run the image from the repository root.
+- [ ] Confirm the container creates the combined HTML and PDF in `/output`.
 
 The interactive work helped you discover the steps, but a teammate should not
 have to repeat them manually. A Dockerfile records the environment and lets
@@ -340,6 +389,12 @@ checking, so old outputs cannot hide a failed conversion. Commit the
 Dockerfile and any script it needs.
 
 ## Verify: automate checks with GitHub Actions
+
+Tasks:
+
+- [ ] Implement the reusable composite action that builds and runs the image.
+- [ ] Verify fresh outputs contain all source titles in numeric filename order.
+- [ ] Confirm the action fails for a broken build and missing outputs.
 
 CI runs the same checks in an automated environment for each change, providing
 feedback without depending on someone's laptop. A composite action packages a
@@ -395,6 +450,12 @@ attached to a workflow run; a GitHub Release is associated with a Git tag.
 
 ### Upload a workflow artifact on every build
 
+Tasks:
+
+- [ ] Create a workflow that runs on pushes and can be started manually.
+- [ ] Generate the documents from the checked-out revision after verification.
+- [ ] Upload both generated files as a workflow artifact on every successful run.
+
 Create a workflow that runs on every push to the repository and can also be
 started manually. After the reusable verification action succeeds, build and
 run the container from the checked-out revision and collect its fresh
@@ -410,6 +471,13 @@ and guide to
 [sharing workflow artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data).
 
 ### Attach assets to a release only for a new version
+
+Tasks:
+
+- [ ] Create a release workflow triggered only by version-tag pushes.
+- [ ] Verify and build the tagged revision.
+- [ ] Attach the generated HTML and PDF to that tag's GitHub Release.
+- [ ] Confirm ordinary pushes do not create a GitHub Release.
 
 Create a separate workflow at `.github/workflows/release.yml` that runs only
 when a new version tag, such as `v1.0.0`, is pushed. It should check out that
@@ -433,10 +501,11 @@ workflows manually in the **Actions** tab.
 
 ## Submitting and cleanup
 
-Commit and push the three listings, the `.gitignore` change, the Dockerfile,
-any conversion scripts, the reusable action, and both publishing workflows.
-Do not commit the generated HTML or PDF. Check autograding feedback and the
-publishing workflow results.
+Tasks:
+
+- [ ] Commit and push the three listings, `.gitignore`, Dockerfile, scripts, reusable action, and publishing workflows.
+- [ ] Leave generated HTML and PDF files uncommitted.
+- [ ] Review the autograding and publishing workflow results.
 
 When finished, you can stop and remove the exercise containers and images.
 See the [`docker container`](https://docs.docker.com/reference/cli/docker/container/)
