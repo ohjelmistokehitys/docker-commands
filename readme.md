@@ -34,7 +34,8 @@ parts are complete.
 > Linux export looks sensible; Morgan's macOS PDF has discovered a passion for
 > enormous margins. On Windows, Will's editor has turned a few special
 > characters into mysterious symbols, added unexpected line breaks, and
-> promoted one heading to a lifestyle choice.
+> stamped every page with a cheerful "1-week trial" watermark. Will has been
+> using that trial version for four years.
 >
 > This is a DevOps problem as much as a document problem: the same inputs
 > should produce predictable outputs, regardless of which teammate happens to
